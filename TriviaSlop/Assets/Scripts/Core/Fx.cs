@@ -97,12 +97,28 @@ namespace TriviaSlop
         public static void Hop(RectTransform t, float height = 40f, float time = 0.45f)
         {
             if (!t) return;
-            Play(t, "hop", HopRoutine(t, height, time));
+            var basePos = RestPosition(t, "hop");
+            Play(t, "hop", HopRoutine(t, height, time, basePos));
         }
 
-        static IEnumerator HopRoutine(RectTransform t, float height, float time)
+        /// <summary>
+        /// Where a bouncing/shaking object really rests. If the same effect is restarted while the
+        /// object is still mid-air (e.g. clicking through hats quickly), the new run must start from
+        /// the original rest spot, not the current offset, or the object creeps away each time.
+        /// </summary>
+        static Vector2 RestPosition(RectTransform t, string channel)
         {
-            var basePos = t.anchoredPosition;
+            var key = (t as Object, channel);
+            if (I._running.ContainsKey(key) && I._rest.TryGetValue(key, out var rest)) return rest;
+            I._rest[key] = t.anchoredPosition;
+            return t.anchoredPosition;
+        }
+
+        readonly Dictionary<(Object, string), Vector2> _rest = new();
+
+        static IEnumerator HopRoutine(RectTransform t, float height, float time, Vector2 basePos)
+        {
+            t.anchoredPosition = basePos;
             // anticipation squash
             yield return Ease.Tween(0.08f, k => t.localScale = new Vector3(1f + 0.15f * k, 1f - 0.18f * k, 1f), Ease.OutCubic, t);
             yield return Ease.Tween(time, k =>
@@ -122,12 +138,12 @@ namespace TriviaSlop
         public static void Shake(RectTransform t, float amount = 18f, float time = 0.4f)
         {
             if (!t) return;
-            Play(t, "shake", ShakeRoutine(t, amount, time));
+            var basePos = RestPosition(t, "shake");
+            Play(t, "shake", ShakeRoutine(t, amount, time, basePos));
         }
 
-        static IEnumerator ShakeRoutine(RectTransform t, float amount, float time)
+        static IEnumerator ShakeRoutine(RectTransform t, float amount, float time, Vector2 basePos)
         {
-            var basePos = t.anchoredPosition;
             yield return Ease.Tween(time, k =>
             {
                 float damp = 1f - k;
