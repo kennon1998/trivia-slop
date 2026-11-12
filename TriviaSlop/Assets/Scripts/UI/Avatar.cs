@@ -25,7 +25,7 @@ namespace TriviaSlop
         /// <summary>Misses in a row that make a player cry.</summary>
         public const int CryAt = 3;
 
-        public enum Mood { Idle, Happy, Sad, Thinking, Shocked }
+        public enum Mood { Idle, Happy, Sad, Thinking, Shocked, Blank, SmallSmile, Grin, Angry }
 
         class Arm
         {
@@ -45,7 +45,8 @@ namespace TriviaSlop
         int _faceIdx, _waveSide;
         AvatarFire _fire;
         AvatarTears _tears;
-        bool _crying, _burning, _crowned;
+        bool _crying, _burning, _crowned, _streakFace;
+        int _streak, _misses;
         Color _color;
 
         public float Size { get; private set; }
@@ -236,13 +237,18 @@ namespace TriviaSlop
             if (_hat) _hat.gameObject.SetActive(!_crowned); // the crown replaces the hat while worn
         }
 
+        /// <summary>
+        /// Sets the face. Idle means "show my streak": once SetStreaks has been called (in a game)
+        /// the resting face follows the run of answers:
+        ///   no streak → blank · 1 right → small smile · 2 right → big smile · 3+ right → on fire, grinning
+        ///   1 wrong → frown · 2 wrong → angry frown · 3+ wrong → crying
+        /// Outside a game (menus, lobby) Idle is the model's open smile.
+        /// </summary>
         public void SetMood(Mood m)
         {
             _mood = m;
+            if (m == Mood.Idle) m = RestFace();
             float D = Head;
-            // streak moods win over the neutral face
-            if (m == Mood.Idle && _crying) m = Mood.Sad;
-            else if (m == Mood.Idle && _burning) m = Mood.Happy;
 
             bool happyEyes = m == Mood.Happy && !_crying;
             _eyeL.gameObject.SetActive(!happyEyes);
@@ -255,13 +261,20 @@ namespace TriviaSlop
             _tongue.gameObject.SetActive(true);
             switch (m)
             {
-                case Mood.Happy: // big open grin
+                case Mood.Happy: // squinty eyes + big open grin
+                case Mood.Grin:  // open eyes + big open grin
                     _mouthImg.sprite = UIKit.Semi;
-                    _mouth.sizeDelta = new Vector2(D * 0.4f, D * 0.24f);
+                    _mouth.sizeDelta = new Vector2(D * 0.42f, D * 0.25f);
                     break;
                 case Mood.Sad: // flipped D = frown, no tongue
                     _mouthImg.sprite = UIKit.Semi;
                     _mouth.sizeDelta = new Vector2(D * 0.26f, D * 0.11f);
+                    _mouth.localRotation = Quaternion.Euler(0, 0, 180f);
+                    _tongue.gameObject.SetActive(false);
+                    break;
+                case Mood.Angry: // wider, deeper frown
+                    _mouthImg.sprite = UIKit.Semi;
+                    _mouth.sizeDelta = new Vector2(D * 0.32f, D * 0.14f);
                     _mouth.localRotation = Quaternion.Euler(0, 0, 180f);
                     _tongue.gameObject.SetActive(false);
                     break;
@@ -271,9 +284,19 @@ namespace TriviaSlop
                     break;
                 case Mood.Thinking: // flat, slightly crooked
                     _mouthImg.sprite = UIKit.Rounded;
-                    _mouthImg.type = Image.Type.Sliced;
                     _mouth.sizeDelta = new Vector2(D * 0.18f, D * 0.055f);
                     _mouth.localRotation = Quaternion.Euler(0, 0, -8f);
+                    _tongue.gameObject.SetActive(false);
+                    break;
+                case Mood.Blank: // straight line, no expression
+                    _mouthImg.sprite = UIKit.Rounded;
+                    _mouth.sizeDelta = new Vector2(D * 0.2f, D * 0.05f);
+                    _tongue.gameObject.SetActive(false);
+                    break;
+                case Mood.SmallSmile: // a curved smile line
+                    _mouthImg.sprite = UIKit.Arc;
+                    _mouth.sizeDelta = new Vector2(D * 0.3f, D * 0.19f);
+                    _mouth.localRotation = Quaternion.Euler(0, 0, 180f);
                     _tongue.gameObject.SetActive(false);
                     break;
                 default: // the model's open smile
@@ -285,13 +308,35 @@ namespace TriviaSlop
             _tongue.sizeDelta = new Vector2(ms.x * 0.72f, ms.x * 0.6f);
             _tongue.anchoredPosition = new Vector2(0, ms.y * 0.12f);
 
-            // brows: arched normally, tilted up in the middle when sad, raised when shocked
-            float browY = D * (m == Mood.Shocked ? 0.36f : m == Mood.Happy ? 0.33f : 0.3f);
-            float tilt = m == Mood.Sad || _crying ? 24f : 0f;
+            // brows: arched normally; straight bars for strong feelings
+            // (sad / crying: inner ends up; angry: inner ends down into a sharp V)
+            bool straight = m == Mood.Sad || m == Mood.Angry || _crying;
+            foreach (var brow in new[] { _browL, _browR })
+            {
+                var img = brow.GetComponent<Image>();
+                img.sprite = straight ? UIKit.Rounded : UIKit.Arc;
+                img.type = Image.Type.Simple;
+                brow.sizeDelta = straight ? new Vector2(D * 0.22f, D * 0.055f) : new Vector2(D * 0.2f, D * 0.125f);
+            }
+            float browY = D * (m == Mood.Shocked ? 0.36f : m == Mood.Happy || m == Mood.Grin ? 0.33f : m == Mood.Angry ? 0.25f : straight ? 0.27f : 0.3f);
+            float tilt = m == Mood.Sad || _crying ? 20f : m == Mood.Angry ? -28f : 0f;
+            if (!_crying) _eyeOpen = m == Mood.Angry ? 0.78f : 1f; // angry eyes narrow
             _browL.anchoredPosition = new Vector2(-D * 0.17f, browY);
             _browR.anchoredPosition = new Vector2(D * 0.17f, m == Mood.Thinking ? browY + D * 0.04f : browY);
-            _browL.localRotation = Quaternion.Euler(0, 0, -tilt);
-            _browR.localRotation = Quaternion.Euler(0, 0, tilt);
+            _browL.localRotation = Quaternion.Euler(0, 0, tilt);
+            _browR.localRotation = Quaternion.Euler(0, 0, -tilt);
+        }
+
+        Mood RestFace()
+        {
+            if (_crying) return Mood.Sad;
+            if (_burning) return Mood.Happy;
+            if (!_streakFace) return Mood.Idle; // menus: the model's open smile
+            if (_streak >= 2) return Mood.Grin;
+            if (_streak == 1) return Mood.SmallSmile;
+            if (_misses >= 2) return Mood.Angry;
+            if (_misses == 1) return Mood.Sad;
+            return Mood.Blank;
         }
 
         // ------------------------------------------------------------------ crown, wave, streaks
@@ -323,6 +368,10 @@ namespace TriviaSlop
         public void SetStreaks(int streak, int misses)
         {
             bool burn = streak >= FireAt, cry = misses >= CryAt;
+            bool faceChanged = !_streakFace || streak != _streak || misses != _misses;
+            _streakFace = true;
+            _streak = streak;
+            _misses = misses;
             if (burn || _fire)
             {
                 if (!_fire)
@@ -342,7 +391,7 @@ namespace TriviaSlop
             _burning = burn;
             _crying = cry;
             _eyeOpen = cry ? 0.62f : 1f;
-            if (changed) SetMood(_mood);
+            if (changed || faceChanged) SetMood(_mood);
         }
 
         public void Bounce() => Fx.Hop(_body, Size * 0.35f, 0.4f);
@@ -351,8 +400,7 @@ namespace TriviaSlop
 
         float ArmTarget(Arm a, float t)
         {
-            var m = _mood;
-            if (m == Mood.Idle && _burning) m = Mood.Happy;
+            var m = _mood == Mood.Idle ? RestFace() : _mood;
             if (_waveSide != 0)
                 return Mathf.Approximately(a.side, _waveSide)
                     ? 140f + Mathf.Sin(t * 9f + a.phase) * 22f          // waving hello
@@ -363,6 +411,7 @@ namespace TriviaSlop
                 Mood.Happy => 150f + Mathf.Sin(t * 7f + a.side) * 12f, // cheering
                 Mood.Shocked => 125f,
                 Mood.Sad => 18f,
+                Mood.Angry => 30f + Mathf.Sin(t * 18f) * 3f, // fists clenched, shaking
                 Mood.Thinking => a.side > 0 ? 100f : 40f,
                 _ => 52f + Mathf.Sin(t * 1.6f + a.phase) * 6f,           // relaxed sway, like the model
             };

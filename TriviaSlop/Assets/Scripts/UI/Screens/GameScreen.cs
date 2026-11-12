@@ -47,6 +47,7 @@ namespace TriviaSlop
         readonly List<Tile> _tiles = new();
         readonly List<StripSeat> _seats = new();
         NetState _s;
+        BrawlDirector _brawl;
         Phase _phase = (Phase)(-1);
         int _myChoice = -1;
         int _lastTickSecond = -1;
@@ -166,6 +167,9 @@ namespace TriviaSlop
             _resultSub.fontSizeMin = 20;
             _resultSub.fontSizeMax = 32;
             _resultSub.fontStyle = FontStyles.Bold;
+
+            // the post-question brawl plays on top of everything, using the strip characters
+            _brawl = BrawlDirector.Create(Root);
         }
 
         public override void OnShow()
@@ -179,6 +183,7 @@ namespace TriviaSlop
 
         public override void OnHide()
         {
+            _brawl.Restore();
             Sfx.MusicTempo(1f);
             App.Backdrop.Tint(Palette.White, 0);
         }
@@ -198,6 +203,7 @@ namespace TriviaSlop
                     case Phase.Intro: EnterIntro(s); break;
                     case Phase.Question: EnterQuestion(s, prev != Phase.Intro); break;
                     case Phase.Reveal: EnterReveal(s); break;
+                    case Phase.Brawl: EnterBrawl(s); break;
                 }
             }
             UpdateAnswered(s);
@@ -216,6 +222,7 @@ namespace TriviaSlop
 
         void EnterIntro(NetState s)
         {
+            _brawl.Restore();
             _myChoice = -1;
             _revealed = false;
             SetHeader(s);
@@ -438,6 +445,20 @@ namespace TriviaSlop
             }
         }
 
+        /// <summary>The brawl happens right here: the strip characters fight below the question.</summary>
+        void EnterBrawl(NetState s)
+        {
+            if (!_revealed) EnterReveal(s);
+            var fighters = new List<BrawlDirector.Fighter>();
+            foreach (var seat in _seats)
+            {
+                var p = s.Find(seat.id);
+                if (p == null || !p.connected || !seat.avatar) continue;
+                fighters.Add(new BrawlDirector.Fighter { id = seat.id, av = seat.avatar, correct = p.correct });
+            }
+            _brawl.Play(fighters, s.brawl);
+        }
+
         IEnumerator Floater(StripSeat seat, string text)
         {
             var f = seat.floater;
@@ -521,7 +542,6 @@ namespace TriviaSlop
                     seat.check.localScale = Vector3.zero;
                     Fx.ScaleTo(seat.check, 1f, 0.35f, Ease.OutBack);
                     seat.avatar.Bounce();
-                    seat.avatar.SetMood(Avatar.Mood.Thinking);
                     if (p.id != Net.I.LocalId) Sfx.Play(Sfx.Id.Blip, 0.45f, 1.3f);
                 }
                 if (!show && seat.answeredShown && s.phase == Phase.Intro)
@@ -575,7 +595,7 @@ namespace TriviaSlop
                     else if (kb.digit4Key.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) Press(3);
                 }
             }
-            else if (_phase == Phase.Reveal && _s.correctIndex >= 0 && _s.correctIndex < _tiles.Count)
+            else if ((_phase == Phase.Reveal || _phase == Phase.Brawl) && _s.correctIndex >= 0 && _s.correctIndex < _tiles.Count)
             {
                 // the correct tile keeps breathing so it reads as "the answer"
                 var t = _tiles[_s.correctIndex].root;

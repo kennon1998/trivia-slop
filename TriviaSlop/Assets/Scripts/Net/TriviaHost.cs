@@ -17,7 +17,7 @@ namespace TriviaSlop
         public const float QuestionTime = 20f;
         public const float RevealTime = 5.5f;
         public const float ScoresTime = 6f;
-        public const float BrawlTime = 3.2f;
+        public const float BrawlTime = 2.7f;
         const int SeenLimit = 3000;
 
         public NetState State { get; } = new NetState();

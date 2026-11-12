@@ -53,14 +53,14 @@ namespace TriviaSlop
             _size = size;
             _glow = UIKit.Img(root, UIKit.Soft, Palette.Tangerine.A(0.5f), "Glow");
             _glow.rectTransform.anchorMin = _glow.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            _glow.rectTransform.sizeDelta = new Vector2(size * 1.5f, size * 1.2f);
+            _glow.rectTransform.sizeDelta = new Vector2(size * 1.8f, size * 1.5f);
             _glow.rectTransform.anchoredPosition = new Vector2(0, size * 0.35f);
 
             // outer → inner layers: bubblegum-red, tangerine, lemon, cream core
-            AddLayer(Palette.Bubblegum, new[] { -0.3f, -0.1f, 0.12f, 0.32f }, 0.30f, 0.75f);
-            AddLayer(Palette.Tangerine, new[] { -0.22f, 0f, 0.22f }, 0.30f, 0.66f);
-            AddLayer(Palette.Lemon, new[] { -0.12f, 0.1f }, 0.26f, 0.5f);
-            AddLayer(Palette.Cream, new[] { 0f }, 0.2f, 0.34f);
+            AddLayer(Palette.Bubblegum, new[] { -0.38f, -0.13f, 0.14f, 0.4f }, 0.38f, 0.95f);
+            AddLayer(Palette.Tangerine, new[] { -0.27f, 0f, 0.27f }, 0.38f, 0.84f);
+            AddLayer(Palette.Lemon, new[] { -0.12f, 0.1f }, 0.33f, 0.64f);
+            AddLayer(Palette.Cream, new[] { 0f }, 0.26f, 0.44f);
 
             for (int i = 0; i < 10; i++)
             {

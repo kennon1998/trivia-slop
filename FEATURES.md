@@ -13,7 +13,7 @@ This document covers everything currently in the game: what players see, how eac
 
 ```
 Title → Profile (name, color, look) → Host or Join → Lobby
-   → [ Round intro → Question (20 s) → Reveal → Brawl (3 s) → Scoreboard ] × rounds
+   → [ Round intro → Question (20 s) → Reveal → Brawl (2.7 s) → Scoreboard ] × rounds
    → Winner podium → Play Again (back to Lobby) or Leave
 ```
 
@@ -95,14 +95,17 @@ The menu is built to match the mockup in `Design/reference/main-menu-mockup.png`
 - Correct answers fire 46 confetti pieces from the right tile, flash the screen mint and play a rising arpeggio. Wrong answers shake the card and play a descending buzz.
 - On the strip, players who were right grin, hop and float "+points" upward. Wrong players frown, and players who didn't answer look shocked.
 
-### 2.5 Brawl (`UI/Screens/BrawlScreen.cs`)
-About 3 seconds of slapstick after every reveal (the host can turn it off in the lobby):
-- Everyone drops onto a floating grassy island, and a banner slams in with a screen flash.
-- **BRAWL!** (some right, some wrong): each player who missed is assigned a random player who got it right. The winner winds up, dashes over with a hop and bonks them. A comic **POW! / BONK! / WHAM! / BOOP! / KAPOW! / SMACK!** burst pops with sparks and screen shake, and the loser spins off the map in an arc, shrinking, until they twinkle out at the edge with a *ding*. Winners who hit several players take them on one after another, then everyone left cheers.
-- **WIPEOUT!** (nobody right): banana peels slide in, and everyone slips, flips onto their back and lies there with dizzy stars circling.
-- **FLAWLESS!** (everybody right): a confetti burst and a wave of victory hops.
-- The host decides who hits whom (`TriviaHost.PlanBrawl`), so every screen plays the same fight. Streak flames and tears stay on during the brawl.
-- New synthesized sounds: punch, ding, slip and boing.
+### 2.5 Brawl (`UI/BrawlDirector.cs`)
+About 2.7 seconds of slapstick right after every reveal, played **on the game screen itself**: the characters in the bottom player strip fight while the question, the highlighted correct answer and your verdict banner stay visible. There's no separate arena or title. The host can turn it off in the lobby.
+- **Some right, some wrong:** each player who missed is assigned a random player who got it right.
+  - The winner winds up, dashes over with a hop and bonks them.
+  - A comic **POW! / BONK! / WHAM! / BOOP! / KAPOW! / SMACK!** burst pops with sparks and a small screen shake.
+  - The loser spins up and away across the question card, shrinking, until they twinkle out at the screen edge with a *ding*.
+  - A winner with several victims chains straight into the next hit, then hops back to their seat while the winners cheer.
+- **Nobody right:** banana peels slide in, and everyone slips, flips onto their back and lies there with dizzy stars.
+- **Everybody right:** a confetti burst and a wave of victory hops.
+- The host decides who hits whom (`TriviaHost.PlanBrawl`), so every screen plays the same fight. Everyone is back in their seat for the next question.
+- Synthesized sounds: punch, ding, slip and boing.
 
 ### 2.6 Scoreboard (`UI/Screens/ScoreScreen.cs`)
 Shown after every reveal, for about 6 seconds:
@@ -143,10 +146,22 @@ The finale plays as a sequence:
 
 ## 3. Streaks: on fire and crying
 
+**Resting faces follow your streak** (in a game; menus show the model's open smile). Reactions to answering and the reveal play on top, then the face returns to your streak:
+
+| Streak | Face |
+|---|---|
+| none yet | blank, straight mouth |
+| 1 right | small curved smile |
+| 2 right | big open smile |
+| 3+ right | **on fire**: squinty grin, cheering arms, flames (stays until you miss) |
+| 1 wrong | worried frown, brows tilted up |
+| 2 wrong | **angry**: V brows, narrowed eyes, deeper frown, fists shaking |
+| 3+ wrong | **crying** (stays until you get one right) |
+
 | | Trigger | What you see |
 |---|---|---|
 | **Streak badge** | 2+ correct in a row | Flame-icon pill with the count, popping each time it grows |
-| **On fire** | 3+ correct in a row (`Avatar.FireAt`) | Layered flame tongues (red, tangerine, lemon, cream core) burn out of the top of the head. They flicker on noise, sway, and send up drifting embers over a pulsing heat glow. The avatar pops as it ignites, and its face defaults to a grin. The flames grow from streak 3 up to streak 7. |
+| **On fire** | 3+ correct in a row (`Avatar.FireAt`) | Wide, tall layered flame tongues (red, tangerine, lemon, cream core) burn out of the top of the head. They flicker on noise, sway, and send up drifting embers over a pulsing heat glow. The avatar pops as it ignites, and its face defaults to a grin. The flames grow from streak 3 up to streak 7. |
 | **Fire's out** | Missing during a 3+ streak | The flames shrink away and the verdict banner reads "FIRE'S OUT!" |
 | **Crying** | 3+ misses in a row (`Avatar.CryAt`) | Tears well up under both eyes and stream down the cheeks with gravity. The eyes squint, sad eyebrows appear, the pupils look down, the mouth frowns and the body sobs with two quick hiccups every 1.3 s. |
 | **Cheering up** | A correct answer | The miss streak resets and the crying stops |
