@@ -31,6 +31,9 @@ namespace TriviaSlop
             public TextMeshProUGUI name;
             public RectTransform check;
             public TextMeshProUGUI floater;
+            public RectTransform streakPill;
+            public TextMeshProUGUI streakText;
+            public int shownStreak;
             public ulong id;
             public bool answeredShown;
         }
@@ -61,11 +64,11 @@ namespace TriviaSlop
 
             // question card
             _card = UIKit.Rect("QuestionCard", Root);
-            _card.Place(0.5f, 0.5f, new Vector2(0, 250), new Vector2(1560, 300));
+            _card.Place(0.5f, 0.5f, new Vector2(0, 265), new Vector2(1560, 270));
             var cf = UIKit.Card(_card, Palette.Cream, "Card", 7f, 12f);
             cf.transform.parent.GetComponent<RectTransform>().Stretch();
             _prompt = UIKit.Text(cf.transform, "", 58, Palette.Ink, false);
-            _prompt.rectTransform.Stretch(60, 150, 26, 50);
+            _prompt.rectTransform.Stretch(60, 150, 22, 82);
             _prompt.enableAutoSizing = true;
             _prompt.fontSizeMin = 30;
             _prompt.fontSizeMax = 60;
@@ -95,7 +98,7 @@ namespace TriviaSlop
 
             // answer tiles
             _tilesRoot = UIKit.Rect("Tiles", Root);
-            _tilesRoot.Place(0.5f, 0.5f, new Vector2(0, -170), new Vector2(1560, 400));
+            _tilesRoot.Place(0.5f, 0.5f, new Vector2(0, -130), new Vector2(1560, 360));
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
@@ -146,13 +149,17 @@ namespace TriviaSlop
 
             // local result banner (correct / wrong)
             _result = UIKit.Rect("Result", Root);
-            _result.Place(0.5f, 0.5f, new Vector2(0, 80), new Vector2(720, 104));
+            _result.Place(0.5f, 0.5f, new Vector2(0, 98), new Vector2(720, 82));
             _resultFill = UIKit.Card(_result, Palette.Mint, "Card", 7f, 12f);
             _resultFill.transform.parent.GetComponent<RectTransform>().Stretch();
-            _resultTitle = UIKit.Text(_resultFill.transform, "CORRECT!", 54, Palette.Ink);
-            _resultTitle.rectTransform.Place(0.5f, 1f, new Vector2(0, -36), new Vector2(680, 62));
+            _resultTitle = UIKit.Text(_resultFill.transform, "CORRECT!", 50, Palette.Ink);
+            _resultTitle.rectTransform.Place(0.5f, 1f, new Vector2(0, -29), new Vector2(680, 50));
+            _resultTitle.textWrappingMode = TextWrappingModes.NoWrap;
+            _resultTitle.enableAutoSizing = true;
+            _resultTitle.fontSizeMin = 28;
+            _resultTitle.fontSizeMax = 50;
             _resultSub = UIKit.Text(_resultFill.transform, "+845", 40, Palette.Ink, false);
-            _resultSub.rectTransform.Place(0.5f, 0f, new Vector2(0, 22), new Vector2(660, 36));
+            _resultSub.rectTransform.Place(0.5f, 0f, new Vector2(0, 17), new Vector2(660, 30));
             _resultSub.textWrappingMode = TextWrappingModes.NoWrap;
             _resultSub.overflowMode = TextOverflowModes.Ellipsis;
             _resultSub.enableAutoSizing = true;
@@ -282,8 +289,8 @@ namespace TriviaSlop
                 // layout: 2x2 grid, or a single wide row for true/false
                 Vector2 pos = n == 2
                     ? new Vector2(i == 0 ? -395 : 395, 0)
-                    : new Vector2(i % 2 == 0 ? -395 : 395, i < 2 ? 100 : -100);
-                Vector2 size = n == 2 ? new Vector2(760, 220) : new Vector2(760, 176);
+                    : new Vector2(i % 2 == 0 ? -395 : 395, i < 2 ? 92 : -92);
+                Vector2 size = n == 2 ? new Vector2(760, 200) : new Vector2(760, 164);
                 t.root.Place(0.5f, 0.5f, pos, size);
                 t.root.localScale = Vector3.zero;
                 Fx.ScaleTo(t.root, 1f, 0.4f, Ease.OutBack, 0.15f + i * 0.07f);
@@ -395,8 +402,8 @@ namespace TriviaSlop
                 if (me.correct)
                 {
                     _resultFill.color = Palette.Mint;
-                    _resultTitle.text = me.streak >= 3 ? $"ON FIRE! x{me.streak}" : me.gained >= 1000 ? "LIGHTNING!" : "CORRECT!";
-                    _resultSub.text = $"+{me.gained:N0} points";
+                    _resultTitle.text = me.streak >= Avatar.FireAt ? $"ON FIRE! x{me.streak}" : me.gained >= 1000 ? "LIGHTNING!" : "CORRECT!";
+                    _resultSub.text = me.streak >= 2 ? $"+{me.gained:N0} points  ·  {me.streak} in a row" : $"+{me.gained:N0} points";
                     Sfx.Play(Sfx.Id.Correct);
                     Confetti.I.Burst(_tiles[correct].root.anchoredPosition + _tilesRoot.anchoredPosition, 46, 1f,
                         new[] { _tiles[correct].color, Palette.Cream, Palette.Tangerine });
@@ -405,13 +412,15 @@ namespace TriviaSlop
                 else
                 {
                     _resultFill.color = me.choice < 0 ? Palette.Lemon : Palette.Bubblegum;
-                    _resultTitle.text = me.choice < 0 ? "TOO SLOW!" : "NOPE!";
-                    _resultSub.text = $"it was {Letters[Mathf.Clamp(correct, 0, 3)]}: {s.choices[Mathf.Clamp(correct, 0, s.choices.Length - 1)]}";
+                    string answer = $"it was {Letters[Mathf.Clamp(correct, 0, 3)]}: {s.choices[Mathf.Clamp(correct, 0, s.choices.Length - 1)]}";
+                    if (me.lostStreak >= Avatar.FireAt) { _resultTitle.text = "FIRE'S OUT!"; _resultSub.text = $"{me.lostStreak}-answer streak snapped · {answer}"; }
+                    else if (me.missStreak >= Avatar.CryAt) { _resultTitle.text = me.choice < 0 ? "STILL TOO SLOW..." : "OOF, AGAIN..."; _resultSub.text = $"{me.missStreak} misses in a row · {answer}"; }
+                    else { _resultTitle.text = me.choice < 0 ? "TOO SLOW!" : "NOPE!"; _resultSub.text = answer; }
                     Sfx.Play(Sfx.Id.Wrong);
                     Fx.Shake(_card, 14f, 0.35f);
                 }
                 _result.localScale = Vector3.zero;
-                _result.localRotation = Quaternion.Euler(0, 0, me.correct ? 3f : -3f);
+                _result.localRotation = Quaternion.Euler(0, 0, me.correct ? 1.5f : -1.5f);
                 Fx.ScaleTo(_result, 1f, 0.45f, Ease.OutBack);
             }
 
@@ -471,13 +480,16 @@ namespace TriviaSlop
                 name.textWrappingMode = TextWrappingModes.NoWrap;
                 UIKit.Shadowed(name);
                 var check = Widgets.Check(rt, 44, Palette.Mint);
-                check.Place(0.5f, 0f, new Vector2(44, 128), new Vector2(44, 44));
+                check.Place(0.5f, 0f, new Vector2(52, 122), new Vector2(42, 42));
                 check.gameObject.SetActive(false);
                 var floater = UIKit.Text(rt, "", 40, Palette.Lemon);
-                floater.rectTransform.Place(0.5f, 0f, new Vector2(0, 120), new Vector2(220, 60));
+                floater.rectTransform.Place(0.5f, 0f, new Vector2(0, 140), new Vector2(220, 60));
                 UIKit.Outlined(floater, 0.25f);
                 floater.gameObject.SetActive(false);
-                _seats.Add(new StripSeat { root = rt, avatar = av, name = name, check = check, floater = floater, id = p.id });
+                var pillText = Widgets.FlameBadge(rt, out var pill);
+                pill.Place(0.5f, 0f, new Vector2(-60, 120), new Vector2(78, 40));
+                pill.gameObject.SetActive(false);
+                _seats.Add(new StripSeat { root = rt, avatar = av, name = name, check = check, floater = floater, streakPill = pill, streakText = pillText, id = p.id });
             }
         }
 
@@ -489,6 +501,18 @@ namespace TriviaSlop
                 if (p == null) continue;
                 var g = seat.root.Group();
                 g.alpha = p.connected ? 1f : 0.35f;
+                seat.avatar.SetStreaks(p.streak, p.missStreak);
+                if (p.streak != seat.shownStreak)
+                {
+                    seat.shownStreak = p.streak;
+                    bool showPill = p.streak >= 2;
+                    seat.streakPill.gameObject.SetActive(showPill);
+                    if (showPill)
+                    {
+                        seat.streakText.text = $"x{p.streak}";
+                        Fx.Pop(seat.streakPill, 1.35f, 0.3f);
+                    }
+                }
                 bool show = p.answered && (s.phase == Phase.Question || s.phase == Phase.Reveal);
                 if (show && !seat.answeredShown)
                 {

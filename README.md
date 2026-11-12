@@ -2,6 +2,8 @@
 
 A colorful online party trivia game for up to 8 players, built in Unity 6 (6000.6.6f1, URP 2D). Steam (Windows) comes first, with mobile planned later.
 
+**For the full feature list, see [FEATURES.md](FEATURES.md).**
+
 ## How it plays
 
 1. One player clicks **HOST GAME**, picks a name, color and look, and gets a 6-letter **room code**.

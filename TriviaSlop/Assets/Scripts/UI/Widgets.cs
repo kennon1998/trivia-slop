@@ -154,27 +154,46 @@ namespace TriviaSlop
             return root;
         }
 
-        /// <summary>Little crown for the host / leader, built from primitives.</summary>
-        public static RectTransform Crown(Transform parent, float size)
+        /// <summary>Streak counter: ink pill with a little layered flame icon and "x4".</summary>
+        public static TextMeshProUGUI FlameBadge(Transform parent, out RectTransform root)
+        {
+            root = UIKit.Rect("FlameBadge", parent);
+            var f = UIKit.Card(root, Palette.Ink, "Body", 3f, 5f);
+            f.transform.parent.GetComponent<RectTransform>().Stretch();
+            var icon = UIKit.Rect("Flame", f.transform);
+            icon.anchorMin = icon.anchorMax = new Vector2(0f, 0.5f);
+            icon.sizeDelta = new Vector2(30, 36);
+            icon.anchoredPosition = new Vector2(20, 0);
+            float[] scales = { 1f, 0.72f, 0.44f };
+            Color[] cols = { Palette.Bubblegum, Palette.Tangerine, Palette.Lemon };
+            for (int i = 0; i < 3; i++)
+            {
+                var img = UIKit.Img(icon, UIKit.Flame, cols[i], "Layer");
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+                img.rectTransform.pivot = new Vector2(0.5f, 0f);
+                img.rectTransform.sizeDelta = new Vector2(24 * scales[i], 34 * scales[i]);
+                img.rectTransform.anchoredPosition = new Vector2(0, 1);
+            }
+            icon.gameObject.AddComponent<Flicker>();
+            var t = UIKit.Text(f.transform, "x0", 26, Palette.Lemon);
+            t.rectTransform.Stretch(34, 6, 0, 4);
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 14;
+            t.fontSizeMax = 26;
+            return t;
+        }
+
+        /// <summary>Gold jeweled crown (host / leader / winner) with twinkling sparkles.</summary>
+        public static RectTransform Crown(Transform parent, float size, bool sparkle = true)
         {
             var root = UIKit.Rect("Crown", parent);
-            root.sizeDelta = new Vector2(size, size * 0.7f);
-            var outline = UIKit.Img(root, UIKit.Rounded, Palette.Ink, "Base Outline");
-            outline.type = Image.Type.Simple;
-            outline.rectTransform.Place(0.5f, 0.2f, Vector2.zero, new Vector2(size * 1.0f, size * 0.36f));
-            var band = UIKit.Img(root, UIKit.Rounded, Palette.Lemon, "Base");
-            band.type = Image.Type.Simple;
-            band.rectTransform.Place(0.5f, 0.2f, Vector2.zero, new Vector2(size * 0.88f, size * 0.26f));
-            for (int i = -1; i <= 1; i++)
-            {
-                var o = UIKit.Img(root, UIKit.Circle, Palette.Ink, "Point Outline");
-                o.rectTransform.Place(0.5f + i * 0.36f, 0.72f, Vector2.zero, new Vector2(size * 0.3f, size * 0.3f));
-                var p = UIKit.Img(root, UIKit.Circle, Palette.Lemon, "Point");
-                p.rectTransform.Place(0.5f + i * 0.36f, 0.72f, Vector2.zero, new Vector2(size * 0.2f, size * 0.2f));
-                var post = UIKit.Img(root, UIKit.Rounded, Palette.Lemon, "Post");
-                post.type = Image.Type.Simple;
-                post.rectTransform.Place(0.5f + i * 0.36f, 0.45f, Vector2.zero, new Vector2(size * 0.1f, size * 0.36f));
-            }
+            root.sizeDelta = new Vector2(size, size * 0.74f);
+            var shadow = UIKit.Img(root, UIKit.CrownArt, Palette.Ink.A(0.35f), "Shadow");
+            shadow.rectTransform.Stretch(0, 0, size * 0.06f, -size * 0.06f);
+            var art = UIKit.Img(root, UIKit.CrownArt, Palette.White, "Art");
+            art.rectTransform.Stretch();
+            if (sparkle) root.gameObject.AddComponent<Twinkle>().Build(size);
             return root;
         }
     }

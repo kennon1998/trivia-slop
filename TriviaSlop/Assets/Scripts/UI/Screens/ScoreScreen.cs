@@ -17,7 +17,8 @@ namespace TriviaSlop
         {
             public RectTransform root;
             public TextMeshProUGUI rank, name, score, gained;
-            public RectTransform bar, gainedRt, crown;
+            public RectTransform bar, gainedRt, crown, streakRt;
+            public TextMeshProUGUI streak;
             public Image barFill;
             public Avatar avatar;
         }
@@ -66,7 +67,7 @@ namespace TriviaSlop
             var av = Avatar.Create(fill.transform, 74, p.color, p.face);
             av.GetComponent<RectTransform>().Place(0f, 0.5f, new Vector2(150, 0), new Vector2(74, 74));
             var name = UIKit.Text(fill.transform, p.name, 40, Palette.Ink, false, TextAlignmentOptions.MidlineLeft);
-            name.rectTransform.Place(0f, 0.5f, new Vector2(330, 0), new Vector2(280, 70));
+            name.rectTransform.Place(0f, 0.5f, new Vector2(330, 0), new Vector2(230, 70));
             name.fontStyle = FontStyles.Bold;
             name.enableAutoSizing = true;
             name.fontSizeMin = 20;
@@ -74,14 +75,14 @@ namespace TriviaSlop
             name.textWrappingMode = TextWrappingModes.NoWrap;
 
             var track = UIKit.Img(fill.transform, UIKit.Rounded, Palette.Ink.A(0.1f), "Track");
-            track.rectTransform.Place(0f, 0.5f, new Vector2(760, 0), new Vector2(480, 40));
+            track.rectTransform.Place(0f, 0.5f, new Vector2(790, 0), new Vector2(430, 40));
             var bar = UIKit.Img(track.transform, UIKit.Rounded, Palette.PlayerColor(p.color), "Bar");
             bar.rectTransform.anchorMin = Vector2.zero;
             bar.rectTransform.anchorMax = new Vector2(0, 1);
             bar.rectTransform.offsetMin = bar.rectTransform.offsetMax = Vector2.zero;
 
             var score = UIKit.Text(fill.transform, "0", 52, Palette.Ink, true, TextAlignmentOptions.MidlineRight);
-            score.rectTransform.Place(1f, 0.5f, new Vector2(-280, 0), new Vector2(240, 80));
+            score.rectTransform.Place(1f, 0.5f, new Vector2(-268, 0), new Vector2(220, 80));
 
             var gained = Widgets.Pill(fill.transform, "+0", Palette.Mint, Palette.Ink, 30, out var gainedRt);
             gainedRt.Place(1f, 0.5f, new Vector2(-84, 0), new Vector2(140, 56));
@@ -91,7 +92,11 @@ namespace TriviaSlop
             crown.localRotation = Quaternion.Euler(0, 0, -12);
             crown.gameObject.SetActive(false);
 
-            return new Row { root = rt, rank = rank, name = name, score = score, gained = gained, gainedRt = gainedRt, bar = bar.rectTransform, barFill = bar, avatar = av, crown = crown };
+            var streak = Widgets.FlameBadge(fill.transform, out var streakRt);
+            streakRt.Place(0f, 0.5f, new Vector2(500, 0), new Vector2(86, 42));
+            streakRt.gameObject.SetActive(false);
+
+            return new Row { root = rt, rank = rank, name = name, score = score, gained = gained, gainedRt = gainedRt, bar = bar.rectTransform, barFill = bar, avatar = av, crown = crown, streak = streak, streakRt = streakRt };
         }
 
         static float YFor(int index) => Top - index * RowH;
@@ -131,13 +136,22 @@ namespace TriviaSlop
                 if (p.gained > 0)
                 {
                     row.gainedRt.gameObject.SetActive(true);
-                    row.gained.text = p.streak >= 2 ? $"+{p.gained} x{p.streak}" : $"+{p.gained}";
+                    row.gained.text = $"+{p.gained}";
                     row.gainedRt.localScale = Vector3.zero;
                     Fx.ScaleTo(row.gainedRt, 1f, 0.35f, Ease.OutBack);
                     row.avatar.SetMood(Avatar.Mood.Happy);
                     row.avatar.Bounce();
                 }
                 else row.avatar.SetMood(Avatar.Mood.Sad);
+                // streaks: flame badge for hot runs, tears for cold ones (no flames here; rows are tight)
+                row.avatar.SetStreaks(0, p.missStreak);
+                if (p.streak >= 2)
+                {
+                    row.streakRt.gameObject.SetActive(true);
+                    row.streak.text = $"x{p.streak}";
+                    row.streakRt.localScale = Vector3.zero;
+                    Fx.ScaleTo(row.streakRt, 1f, 0.4f, Ease.OutBack, 0.15f);
+                }
                 Fx.Count(row.score, p.prevScore, p.score, 0.9f);
                 float from = p.prevScore / (float)maxScore, to = p.score / (float)maxScore;
                 var bar = row.bar;

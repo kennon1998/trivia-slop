@@ -103,7 +103,7 @@ namespace TriviaSlop
                 _chips[g] = chip;
             }
             _poolLabel = UIKit.Text(_hostPanel, "", 24, Palette.Cream.A(0.55f), false);
-            _poolLabel.rectTransform.Place(0.5f, 0f, new Vector2(-90, -14), new Vector2(700, 34));
+            _poolLabel.rectTransform.Place(1f, 1f, new Vector2(-200, -12), new Vector2(380, 30));
 
             _start = UIKit.Button(_hostPanel, "START!", Palette.Tangerine, () => Net.I.Send(new Cmd { t = "start" }), 64);
             _start.GetComponent<RectTransform>().Place(1f, 0.5f, new Vector2(-200, -10), new Vector2(360, 150));

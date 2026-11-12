@@ -163,7 +163,7 @@ namespace TriviaSlop
             State.players.RemoveAll(p => !p.connected);
             foreach (var p in State.players)
             {
-                p.score = p.prevScore = p.streak = 0;
+                p.score = p.prevScore = p.streak = p.missStreak = p.bestStreak = p.worstMiss = 0;
                 ResetRound(p);
             }
             State.round = 0;
@@ -175,7 +175,7 @@ namespace TriviaSlop
             State.players.RemoveAll(p => !p.connected);
             foreach (var p in State.players)
             {
-                p.score = p.prevScore = p.streak = 0;
+                p.score = p.prevScore = p.streak = p.missStreak = p.bestStreak = p.worstMiss = 0;
                 ResetRound(p);
             }
             State.round = 0;
@@ -187,6 +187,7 @@ namespace TriviaSlop
 
         static void ResetRound(PlayerInfo p)
         {
+            p.lostStreak = 0;
             p.answered = false;
             p.choice = -1;
             p.correct = false;
@@ -256,15 +257,21 @@ namespace TriviaSlop
                 bool has = _answers.TryGetValue(p.id, out var a);
                 p.choice = has ? a.choice : -1;
                 p.correct = has && a.choice == correctIndex;
+                p.lostStreak = 0;
                 if (p.correct)
                 {
                     p.streak++;
+                    p.missStreak = 0;
+                    p.bestStreak = Mathf.Max(p.bestStreak, p.streak);
                     float speed = Mathf.Clamp01(1f - a.elapsed / QuestionTime);
                     p.gained = Mathf.RoundToInt((500f + 500f * speed) * mult) + Mathf.Min(p.streak - 1, 5) * 50;
                 }
                 else
                 {
+                    p.lostStreak = p.streak;
                     p.streak = 0;
+                    p.missStreak++;
+                    p.worstMiss = Mathf.Max(p.worstMiss, p.missStreak);
                     p.gained = 0;
                 }
                 p.score += p.gained;

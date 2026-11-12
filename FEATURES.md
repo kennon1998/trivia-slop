@@ -1,0 +1,267 @@
+# Trivia Slop: Feature Guide
+
+This document covers everything currently in the game: what players see, how each system works, and where it lives in the code. For setup and build instructions, see `README.md`.
+
+**Engine:** Unity 6000.6.6f1, Universal Render Pipeline (2D)
+**Players:** 1–8, each on their own device, online
+**Platforms:** Windows/Steam first; the project is set up so mobile can be added later
+**Question pool:** 5,296 questions across 24 categories
+
+---
+
+## 1. The game loop at a glance
+
+```
+Title → Profile (name, color, look) → Host or Join → Lobby
+   → [ Round intro → Question (20 s) → Reveal → Scoreboard ] × rounds
+   → Winner podium → Play Again (back to Lobby) or Leave
+```
+
+Every screen change uses a 0.3-second fade. All motion runs on unscaled time, so the UI keeps animating even if the game is paused.
+
+---
+
+## 2. Screens
+
+### 2.1 Title screen (`UI/Screens/TitleScreen.cs`)
+- **Animated logo:** "TRIVIA SLOP!" is built letter by letter. Each letter drops in with a staggered, bouncy pop, then the whole word waves continuously (rotation plus squash and stretch).
+- **Tagline:** "party trivia for up to 8 friends".
+- **Menu:** **HOST GAME**, **JOIN GAME**, **SETTINGS** and **QUIT**, all as juicy buttons (see §6.2).
+- **The crowd:** eight blob characters along the bottom, one per player color and look. They hop at random, and clicking one makes it jump, squeak and look shocked.
+- **Credits line:** attribution for the question source and license, plus a live count of loaded questions.
+
+### 2.2 Profile screen (`UI/Screens/ProfileScreen.cs`)
+- Used for both hosting and joining. The title changes to "HOST A ROOM" or "JOIN A ROOM".
+- **Avatar preview** on a pedestal. It bounces and grins every time you change something, and you can poke it.
+- **Look picker:** `<` / `>` arrows cycle through 8 looks: three eye sizes combined with an antenna bobble, a hair tuft, a bow or no topper.
+- **Name field:** up to 12 characters, with a small typing tick sound.
+- **Color swatches:** 8 colors. The selected one grows; the others shrink slightly.
+- **Room code field** (join only): 6 letters or digits, uppercased automatically.
+- **Validation:** an empty name or a short code shakes the field, plays a buzz and shows a toast.
+- **While connecting:** the button reads "CONNECTING…" and is disabled. Errors show as friendly toasts, such as "No room with that code." or "That room is full (8 players)."
+- Your name, color and look are saved between sessions.
+
+### 2.3 Lobby (`UI/Screens/LobbyScreen.cs`)
+- **Room code:** each character sits on its own cream tile in an answer color. The tiles pop in one by one, then bob gently in a wave. **COPY** puts the code on the clipboard and pops the tiles.
+- **Eight player slots** in a 4 × 2 grid:
+  - Filled slots show the player's avatar and name. The host gets a **gold crown**, and your own slot gets a **YOU** tag.
+  - Empty slots pulse "waiting…".
+  - When someone joins, their slot pops elastically, the avatar hops, a chime plays and a small burst of confetti fires in their color.
+- **Host controls:**
+  - **Rounds** stepper (− / +), from 5 to 30 in steps of 5.
+  - **Category chips:** ALL, General, Entertainment, Science & Nature, Geography, History, Sports, and Arts & Culture. Pick several, or ALL. The live count of questions in your pool shows above START.
+  - **START!** is disabled if no questions are loaded.
+- **Everyone else** sees "waiting for **[host]** to start".
+
+### 2.4 Game screen: intro, question, reveal (`UI/Screens/GameScreen.cs`)
+
+**Round intro (about 3 s)**
+- A giant "ROUND 3" banner (or "FINAL ROUND!") slams in from triple size with a screen flash, a shake and a whoosh, followed by the category name.
+- The round, category and difficulty pills pop in at the top. Difficulty is color-coded: easy is mint, medium is sky and hard is bubblegum.
+
+**Question (20 s)**
+- The question card spins in with an elastic settle.
+- The answer tiles (A–D, or two tiles for true/false) pop in one after another with rising blips.
+- **Timer:** a countdown badge hangs off the card, and a bar along its bottom shrinks from mint to lemon to bubblegum. In the last 5 seconds the badge turns red and pops on every tick, the tick sound rises in pitch and the music speeds up 12%.
+- **Answering:** click a tile or press **1–4** / **A–D**. Your tile gets a "LOCKED IN" stamp and pops, while the others fade back but keep their colors.
+- **Player strip** along the bottom shows every player's avatar, name and current streak:
+  - When someone locks in, their avatar hops, a green check pops above it and their face switches to "thinking".
+  - Disconnected players fade to 35% opacity.
+  - **Streak badge:** at 2 or more correct in a row, a flickering flame-icon badge shows the count (for example, "x4").
+  - **On fire:** at 3 or more correct in a row, flames burn on the avatar's head (§3).
+  - **Crying:** at 3 or more misses in a row, the avatar cries (§3).
+- If every connected player has answered, the reveal starts after a short beat instead of waiting out the clock.
+
+**Reveal (about 5.5 s)**
+- A brief drumroll, then the correct tile swells and keeps breathing while the wrong tiles shrink and go grey. The stage lights tint toward the correct tile's color.
+- **Who picked what:** mini avatars pop onto each tile, happy on the correct one and sad on the wrong ones.
+- **Your verdict banner**, sitting between the question and the tiles:
+
+  | Result | Banner |
+  |---|---|
+  | Correct | **CORRECT!**, **LIGHTNING!** (1,000+ points) or **ON FIRE! xN** (3+ streak), plus points and "N in a row" |
+  | Wrong after a 3+ streak | **FIRE'S OUT!**, "N-answer streak snapped", plus the right answer |
+  | Wrong or no answer during a 3+ miss streak | **OOF, AGAIN...** or **STILL TOO SLOW...**, plus the miss count |
+  | Wrong | **NOPE!**, plus "it was B: …" |
+  | No answer | **TOO SLOW!**, plus the right answer |
+
+- Correct answers fire 46 confetti pieces from the right tile, flash the screen mint and play a rising arpeggio. Wrong answers shake the card and play a descending buzz.
+- On the strip, players who were right grin, hop and float "+points" upward. Wrong players frown, and players who didn't answer look shocked.
+
+### 2.5 Scoreboard (`UI/Screens/ScoreScreen.cs`)
+Shown after every reveal, for about 6 seconds:
+1. Rows fly in from the left in the **previous** ranking order.
+2. "+points" pills pop in, scores count up with ticking sounds, and the bars grow. Players who scored grin and hop; the rest frown.
+3. Rows slide into the **new** ranking. Anyone who climbed pops forward.
+4. The leader gets the crown, and their rank number turns tangerine.
+
+Each row shows rank, avatar, name, a **streak badge** (2+ in a row), a score bar in the player's color, the score and the points just gained. Players on a 3+ miss streak cry right on the scoreboard.
+
+The footer reads "next question coming up… (N of M done)" or "FINAL RESULTS NEXT!".
+
+### 2.6 Winner podium (`UI/Screens/PodiumScreen.cs`)
+The finale plays as a sequence:
+1. A tangerine screen flash, a six-note fanfare (with the music ducked underneath) and a burst of confetti.
+2. The banner reads **YOU WIN!**, **[NAME] WINS!** or **IT'S A TIE!**.
+3. Three podium blocks rise (2nd, 1st, 3rd), each showing the rank, name and points.
+4. The top-three avatars drop from the sky with a whoosh, squash on landing and hop. The winner grins under a **jeweled gold crown** with twinkling sparkles.
+5. **Streak awards** flank the podium:
+   - 🔥 **HOTTEST STREAK:** the player with the longest correct run, shown on fire with "xN in a row".
+   - 💧 **COLDEST STREAK:** the player with the longest miss run, shown crying with "xN misses".
+6. Places 4 to 8 appear as chips underneath.
+7. Confetti rains down, then the buttons appear. The host sees **PLAY AGAIN** (everyone returns to the lobby with scores reset); everyone sees **LEAVE**.
+
+### 2.7 Settings panel (`UI/SettingsPanel.cs`)
+- Opens from the title screen, or with **Esc** at any time.
+- **Music** and **Sounds** sliders (saved; the sounds slider plays a test blip as you drag).
+- **Fullscreen / Windowed** toggle.
+- **LEAVE ROOM** (only while in a room).
+- **BACK TO GAME** closes it. The panel scales in over a dimmed backdrop.
+
+### 2.8 Toasts and transitions (`App.cs`)
+- **Toasts:** a cream pill slides down from the top for messages such as "Room code copied!", connection errors or "The host closed the room."
+- **Screen fades:** 0.15 s out and 0.15 s in between every screen.
+- **Screen flash:** a full-screen color flash for big moments.
+
+---
+
+## 3. Streaks: on fire and crying
+
+| | Trigger | What you see |
+|---|---|---|
+| **Streak badge** | 2+ correct in a row | Flame-icon pill with the count, popping each time it grows |
+| **On fire** | 3+ correct in a row (`Avatar.FireAt`) | Layered flame tongues (red, tangerine, lemon, cream core) burn out of the top of the head. They flicker on noise, sway, and send up drifting embers over a pulsing heat glow. The avatar pops as it ignites, and its face defaults to a grin. The flames grow from streak 3 up to streak 7. |
+| **Fire's out** | Missing during a 3+ streak | The flames shrink away and the verdict banner reads "FIRE'S OUT!" |
+| **Crying** | 3+ misses in a row (`Avatar.CryAt`) | Tears well up under both eyes and stream down the cheeks with gravity. The eyes squint, sad eyebrows appear, the pupils look down, the mouth frowns and the body sobs with two quick hiccups every 1.3 s. |
+| **Cheering up** | A correct answer | The miss streak resets and the crying stops |
+
+**Tracked per player** (`NetModels.cs` → `PlayerInfo`):
+`streak` (current correct run), `missStreak` (current miss run), `bestStreak` (longest correct run this game), `worstMiss` (longest miss run this game), and `lostStreak` (the streak a miss just snapped).
+
+**Code:** `UI/AvatarFire.cs`, `UI/AvatarTears.cs`, `Avatar.SetStreaks()`, `Widgets.FlameBadge()`, and the streak rules in `TriviaHost.Reveal()`.
+
+---
+
+## 4. Scoring
+
+```
+correct answer = round((500 + 500 × speed) × difficulty) + streak bonus
+speed          = 1 − (seconds taken ÷ 20)          (0–1)
+difficulty     = easy 1.0 · medium 1.25 · hard 1.5
+streak bonus   = 50 × min(streak − 1, 5)           (up to +250)
+wrong / no answer = 0
+```
+
+- An instant correct answer on a hard question with a long streak earns about **1,750** points.
+- **Fair timing:** each client measures its own answer time, and the host clamps it to what it saw, so lag doesn't cost points.
+
+---
+
+## 5. Online multiplayer (`Net/`)
+
+| Piece | What it does |
+|---|---|
+| **Unity Multiplayer Services** | Creates a **private** 8-player session with a **6-character join code**, connected through **Relay**, so there's no port forwarding or IP sharing |
+| **Anonymous sign-in** | Players are signed in invisibly at first connect |
+| **Host-authoritative rules** (`TriviaHost.cs`) | The host's machine picks questions, runs the clock, checks answers, scores and tracks streaks. Clients never see the answer until the reveal. |
+| **State sync** (`Net.cs`) | On every change, the host broadcasts the whole game state as one JSON message (`ts.state`). Clients send small commands back (`ts.cmd`): hello, answer, rounds, groups, start, again. |
+| **Joining** | Up to 8 players can join any time, even mid-game, with 0 points. Duplicate names get a number, and duplicate colors are swapped for a free one. |
+| **Leaving** | In the lobby, a player who leaves is removed. Mid-game they're greyed out and skipped. If the host leaves, everyone is returned to the title screen with "Lost connection to the host." |
+| **Question variety** | The host remembers the last 3,000 questions asked, so repeats are rare. |
+| **Testing tool** (`DevBot.cs`) | `TriviaSlop.exe -autojoin CODE -botname Robo` joins a room as a bot that guesses every question, so you can test 8-player games on one PC. |
+
+---
+
+## 6. Look and feel
+
+### 6.1 Art bible (`Core/Palette.cs`)
+- **Style:** a candy-pop TV game show. Chunky rounded cards with thick ink outlines and drop shadows bounce on a deep grape stage.
+- **Palette:** grape stage `#24104F`, violet glow `#5B2A9E`, cream cards `#FFF6E9`, ink `#1A0B33`, answer colors bubblegum `#FF4F7B` / sky `#2EC4F1` / lemon `#FFC933` / mint `#2EE59D`, and tangerine accent `#FF8A1F`, plus 8 player colors.
+- **Every** color in the game comes from this one file.
+
+### 6.2 Juice and animation (`Core/Fx.cs`, `Core/Ease.cs`)
+- Easing curves: OutCubic, OutBack, OutElastic, InCubic and InOutSine.
+- **Juicy buttons** (`UI/JuicyButton.cs`): they grow and wobble on hover with a soft tick, squash on press, spring back elastically on release and click audibly. A disabled button shakes when clicked.
+- Shared effects: scale pop, squash-and-stretch hop, damped shake, fade, move and number count-up. Tweens on the same object never fight each other.
+- **Confetti** (`UI/Confetti.cs`): 220 pooled paper bits with gravity, air drag, spin and a 3D-style flutter. Supports bursts and full-screen rain.
+- **Backdrop** (`UI/Backdrop.cs`): a vertical gradient, slowly scrolling diagonal stripes, a breathing spotlight and seven drifting glow blobs in parallax layers. It tints toward the correct answer's color and pulses on reveals.
+
+### 6.3 Characters (`UI/Avatar.cs`)
+- A round blob with an ink outline, a glossy highlight and a soft ground shadow.
+- **Always alive:** it breathes (squash and stretch from the feet up), blinks every 2–5 s and looks around.
+- **Moods:** idle (smile), happy (big grin), sad (frown), thinking (flat line, eyes up and to the side) and shocked (open mouth).
+- **Eight looks:** three eye sizes combined with a bobbling antenna, a tuft, a bow or no topper.
+- Streak effects as described in §3.
+
+### 6.4 Crown (`UI/Twinkle.cs`, `UIKit.MakeCrown`)
+- A procedurally drawn gold crown: three spikes topped with shiny balls, a tangerine band set with bubblegum, sky and mint jewels, a gradient body with edge shine, a chunky ink outline and a drop shadow.
+- Four-point sparkles twinkle around it.
+- It appears on the host in the lobby, the leader on the scoreboard and the winner on the podium.
+
+### 6.5 Typography
+- **Lilita One** for titles, buttons and numbers, with a thick ink outline and drop shadow on headline text.
+- **Fredoka** for questions, answers and names.
+- Both are SIL Open Font License (license files are in `Assets/Fonts`).
+
+---
+
+## 7. Audio (`Core/Sfx.cs`)
+Every sound is **synthesized in code** for now, so there are no audio files to license:
+
+| Sound | Used for |
+|---|---|
+| Music loop | An 8-second, 120 BPM bouncy loop (C–G–Am–F) with square bass, triangle arpeggio, kick and hats. It speeds up in the last 5 seconds and ducks under the fanfare. |
+| Click / hover | Buttons and typing |
+| Blip | Joins, answer lock-ins, tile pop-ins and toasts |
+| Lock | Locking in your answer |
+| Correct / Wrong | The reveal verdict |
+| Tick | The final 5 seconds of the timer |
+| Whoosh | Screen entrances, cards and drops |
+| Reveal | The drumroll before the answer |
+| Sting | The winner fanfare |
+| Count tick | Scoreboard count-ups |
+
+- Every one-shot gets a small random pitch variation so repeats don't grate.
+- Music and sound-effect volumes are saved and set from the Settings panel.
+
+---
+
+## 8. Questions (`Core/QuestionBank.cs`, `StreamingAssets/Questions/`)
+- **5,296 questions** from Open Trivia Database (CC BY-SA 4.0), kept **unmodified** in their own file and credited on the title screen.
+- Formats: multiple choice (4 answers, shuffled every time) and true/false.
+- Difficulty comes from the source: easy, medium or hard.
+- The source's 24 categories map into **7 lobby groups**.
+- **Add your own:** drop another `*.json` pack (same schema) into `StreamingAssets/Questions/` and it loads automatically.
+- `npm run fetch-questions` re-downloads the Open Trivia DB pack.
+
+---
+
+## 9. Controls
+
+| Input | Action |
+|---|---|
+| Mouse | Everything |
+| **1 2 3 4** or **A B C D** | Answer during a question |
+| **Esc** | Open or close Settings, or go back from the profile screen |
+| **Enter** | Submit the name or room code |
+
+---
+
+## 10. Developer tools
+- **Trivia Slop menu** in the Unity Editor:
+  1. Import TMP Essentials
+  2. Setup Project (fonts, player settings, camera)
+  3. Build Windows (Development)
+- **DevBot** command-line bots for multiplayer testing (§5).
+- The whole UI is built in C# at runtime, so the scene only needs a camera, and every layout value lives in code.
+
+---
+
+## 11. Not built yet (ideas for next steps)
+- Steamworks integration: store page, friend invites, achievements (for example "Catch fire 10 times").
+- Reconnecting a dropped player into a running game, and moving the game to a new host if the host leaves.
+- Original questions written in your own voice, with joke wrong answers.
+- Picture and audio rounds using original assets.
+- Real music and sound effects in place of the synthesized placeholders, plus an AudioMixer.
+- Mobile builds (Android and iOS) and touch-tuned layouts.
+- Accessibility options: text size, reduced motion, colorblind-safe answer shapes.

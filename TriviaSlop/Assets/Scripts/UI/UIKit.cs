@@ -16,6 +16,9 @@ namespace TriviaSlop
         public static Sprite Soft;      // radial soft glow
         public static Sprite Semi;      // bottom half circle (smile)
         public static Sprite Ring;      // circle outline
+        public static Sprite Flame;     // teardrop pointing up (flame tongues, tears)
+        public static Sprite CrownArt;  // gold crown with jewels and ink outline
+        public static Sprite Star;      // four-point twinkle
         public static Texture2D Stripes;
         public static Texture2D Gradient;
 
@@ -37,6 +40,9 @@ namespace TriviaSlop
             Ring = MakeCircle(128, true);
             Soft = MakeSoft(128);
             Semi = MakeSemi(128);
+            Flame = MakeFlame(64, 96);
+            CrownArt = MakeCrown(256, 190);
+            Star = MakeStar(64);
             Stripes = MakeStripes(64);
             Gradient = MakeGradient(4, 256);
             Display = Resources.Load<TMP_FontAsset>("Fonts/LilitaOne SDF");
@@ -104,6 +110,124 @@ namespace TriviaSlop
             t.SetPixels32(px);
             t.Apply();
             return Sprite.Create(t, new Rect(0, 0, size, size / 2), new Vector2(0.5f, 0.5f));
+        }
+
+        /// <summary>Teardrop: round bottom, tapering to a point at the top.</summary>
+        static Sprite MakeFlame(int w, int h)
+        {
+            var t = NewTex(w, h);
+            var px = new Color32[w * h];
+            float r = w * 0.44f, cx = w / 2f, cy = r + 1f, tip = h - 1f;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float fx = x + 0.5f, fy = y + 0.5f;
+                float d;
+                if (fy <= cy) d = Vector2.Distance(new Vector2(fx, fy), new Vector2(cx, cy)) - r;
+                else
+                {
+                    float k = Mathf.Clamp01((fy - cy) / (tip - cy));
+                    float half = r * Mathf.Pow(1f - k, 1.35f);
+                    d = Mathf.Abs(fx - cx) - half;
+                    if (fy > tip) d = Mathf.Max(d, fy - tip);
+                }
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(Cov(d) * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0f));
+        }
+
+        static Sprite MakeStar(int size)
+        {
+            var t = NewTex(size, size);
+            var px = new Color32[size * size];
+            float c = size / 2f;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Abs(x + 0.5f - c) / c, dy = Mathf.Abs(y + 0.5f - c) / c;
+                // astroid-like four point star: |x|^0.5 + |y|^0.5 <= 1
+                float v = Mathf.Sqrt(dx) + Mathf.Sqrt(dy);
+                float a = Mathf.Clamp01((1f - v) * size * 0.25f);
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        }
+
+        static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            float k = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return Vector2.Distance(p, a + ab * k);
+        }
+
+        static bool InPoly(Vector2 p, Vector2[] poly)
+        {
+            bool inside = false;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+                if ((poly[i].y > p.y) != (poly[j].y > p.y) &&
+                    p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+                    inside = !inside;
+            return inside;
+        }
+
+        /// <summary>Gold crown: three spikes topped with balls, a jeweled band, chunky ink outline.</summary>
+        static Sprite MakeCrown(int w, int h)
+        {
+            var t = NewTex(w, h);
+            var px = new Color32[w * h];
+            const float ink = 8f;
+            // body outline (y up), drawn inside a margin so the ink outline fits
+            var poly = new[]
+            {
+                new Vector2(36, 22), new Vector2(220, 22), new Vector2(234, 136), new Vector2(178, 92),
+                new Vector2(128, 152), new Vector2(78, 92), new Vector2(22, 136),
+            };
+            var balls = new[] { new Vector2(22, 140), new Vector2(128, 158), new Vector2(234, 140) };
+            const float ballR = 15f;
+            var jewels = new[] { (new Vector2(80, 44), 10f, Palette.Bubblegum), (new Vector2(128, 46), 13f, Palette.Sky), (new Vector2(176, 44), 10f, Palette.Mint) };
+            Color goldTop = Palette.Lemon.Lighten(0.25f), goldBot = Palette.Lemon, band = Palette.Tangerine.Lighten(0.15f);
+
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                float edge = float.MaxValue;
+                for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++) edge = Mathf.Min(edge, SegDist(p, poly[j], poly[i]));
+                float d = InPoly(p, poly) ? -edge : edge;
+                foreach (var b in balls) d = Mathf.Min(d, Vector2.Distance(p, b) - ballR);
+
+                float outer = Cov(d - ink);  // ink silhouette
+                if (outer <= 0f) { px[y * w + x] = new Color32(0, 0, 0, 0); continue; }
+                float inner = Cov(d);        // gold fill
+                Color gold = Color.Lerp(goldBot, goldTop, y / (float)h);
+                if (y < 62 && d < 0) gold = band;                       // the band
+                if (d < 0 && d > -7 && p.x < 128 && y > 62) gold = Color.Lerp(gold, Palette.Cream, 0.45f); // left-edge shine
+                foreach (var b in balls)
+                {
+                    float sd = Vector2.Distance(p, b + new Vector2(-5, 5));
+                    if (sd < 5f) gold = Color.Lerp(gold, Palette.Cream, 0.8f);  // specular on tip balls
+                }
+                Color c = Color.Lerp(Palette.Ink, gold, inner);
+                foreach (var (jc, jr, jcol) in jewels)
+                {
+                    float jd = Vector2.Distance(p, jc) - jr;
+                    if (jd < 3f)
+                    {
+                        Color jewel = Vector2.Distance(p, jc + new Vector2(-jr * 0.35f, jr * 0.35f)) < jr * 0.35f ? Color.Lerp(jcol, Palette.Cream, 0.7f) : jcol;
+                        c = Color.Lerp(c, Palette.Ink, Cov(jd - 3f));
+                        c = Color.Lerp(c, jewel, Cov(jd));
+                    }
+                }
+                c.a = outer;
+                px[y * w + x] = c;
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
         }
 
         static Sprite MakeSoft(int size)

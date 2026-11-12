@@ -141,6 +141,14 @@ namespace TriviaSlop
                 }
             }
 
+            // streak awards on either side of the podium
+            var hot = s.players.OrderByDescending(p => p.bestStreak).ThenByDescending(p => p.score).FirstOrDefault();
+            if (hot != null && hot.bestStreak >= 2)
+                Award(new Vector2(-760, 40), "HOTTEST STREAK", Palette.Tangerine, hot, $"x{hot.bestStreak} in a row", true, 1.9f);
+            var cold = s.players.OrderByDescending(p => p.worstMiss).ThenBy(p => p.score).FirstOrDefault();
+            if (cold != null && cold.worstMiss >= 2)
+                Award(new Vector2(760, 40), "COLDEST STREAK", Palette.Sky, cold, $"x{cold.worstMiss} misses", false, 2.1f);
+
             // everyone else
             for (int i = 3; i < ranked.Count; i++)
             {
@@ -166,6 +174,45 @@ namespace TriviaSlop
             yield return new WaitForSecondsRealtime(1.2f);
             Sfx.DuckMusic(1f);
             _run = null;
+        }
+
+        /// <summary>Award card: title, the player's avatar (on fire or crying), name and the stat.</summary>
+        void Award(Vector2 pos, string title, Color accent, PlayerInfo p, string stat, bool fire, float delay)
+        {
+            var card = UIKit.Rect("Award " + title, Root);
+            _spawned.Add(card.gameObject);
+            card.Place(0.5f, 0.5f, pos, new Vector2(330, 300));
+            var f = UIKit.Card(card, Palette.Cream, "Card", 6f, 10f);
+            f.transform.parent.GetComponent<RectTransform>().Stretch();
+            Widgets.Pill(f.transform, title, accent, fire ? Palette.Cream : Palette.Ink, 26, out var head);
+            head.Place(0.5f, 1f, new Vector2(0, -6), new Vector2(290, 54));
+            var av = Avatar.Create(f.transform, 100, p.color, p.face);
+            var art = av.GetComponent<RectTransform>();
+            art.anchorMin = art.anchorMax = new Vector2(0.5f, 0f);
+            art.pivot = new Vector2(0.5f, 0f);
+            art.anchoredPosition = new Vector2(0, 78);
+            art.sizeDelta = new Vector2(100, 100);
+            if (fire) av.SetStreaks(Mathf.Max(Avatar.FireAt, p.bestStreak), 0);
+            else av.SetStreaks(0, Mathf.Max(Avatar.CryAt, p.worstMiss));
+            var name = UIKit.Text(f.transform, p.name, 34, Palette.Ink, false);
+            name.rectTransform.Place(0.5f, 0f, new Vector2(0, 58), new Vector2(300, 40));
+            name.fontStyle = FontStyles.Bold;
+            name.textWrappingMode = TextWrappingModes.NoWrap;
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 18;
+            name.fontSizeMax = 34;
+            var st = UIKit.Text(f.transform, stat, 30, accent.Darken(0.2f));
+            st.rectTransform.Place(0.5f, 0f, new Vector2(0, 24), new Vector2(300, 34));
+            card.localScale = Vector3.zero;
+            card.localRotation = Quaternion.Euler(0, 0, fire ? -4f : 4f);
+            Fx.ScaleTo(card, 1f, 0.45f, Ease.OutBack, delay);
+            Fx.Run(AwardSound(delay, fire));
+        }
+
+        IEnumerator AwardSound(float delay, bool fire)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            Sfx.Play(fire ? Sfx.Id.Correct : Sfx.Id.Wrong, 0.5f, fire ? 1.2f : 0.9f);
         }
 
         IEnumerator Drop(Avatar av, RectTransform rt, Vector2 land, float delay)

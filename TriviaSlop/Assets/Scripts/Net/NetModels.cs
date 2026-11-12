@@ -14,7 +14,11 @@ namespace TriviaSlop
         public int face;
         public int score;
         public int prevScore;  // score before the latest reveal (for scoreboard animation)
-        public int streak;
+        public int streak;       // correct answers in a row (on fire at Avatar.FireAt)
+        public int missStreak;   // misses in a row (crying at Avatar.CryAt)
+        public int bestStreak;   // longest correct run this game
+        public int worstMiss;    // longest miss run this game
+        public int lostStreak;   // streak that was just snapped by a miss (0 if none)
         public bool connected = true;
         public bool isHost;
         public bool answered;
