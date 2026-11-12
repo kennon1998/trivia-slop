@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Build tools for the trivia question bank (the game itself is a Unity project).",
   "scripts": {
-    "fetch-questions": "node scripts/fetch-opentdb.mjs"
+    "fetch-questions": "node scripts/fetch-opentdb.mjs",
+    "build-facts": "node scripts/build-fact-pack.mjs"
   }
 }

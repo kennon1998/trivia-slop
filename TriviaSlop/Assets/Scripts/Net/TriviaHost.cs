@@ -17,6 +17,7 @@ namespace TriviaSlop
         public const float QuestionTime = 20f;
         public const float RevealTime = 5.5f;
         public const float ScoresTime = 6f;
+        public const float BrawlTime = 3.2f;
         const int SeenLimit = 3000;
 
         public NetState State { get; } = new NetState();
@@ -122,6 +123,12 @@ namespace TriviaSlop
                     StartGame();
                     break;
 
+                case "brawls":
+                    if (!IsHost(p) || State.phase != Phase.Lobby) return;
+                    State.brawls = c.on;
+                    Publish();
+                    break;
+
                 case "again":
                     if (!IsHost(p) || State.phase != Phase.Podium) return;
                     ToLobby();
@@ -220,7 +227,7 @@ namespace TriviaSlop
             var groups = State.groups;
             var pool = groups.Count == 0
                 ? QuestionBank.All
-                : QuestionBank.All.Where(q => groups.Contains(QuestionBank.GroupOf(q.category))).ToList();
+                : QuestionBank.All.Where(q => groups.Contains(QuestionBank.GroupOf(q))).ToList();
             if (pool.Count == 0) pool = QuestionBank.All;
 
             var fresh = pool.Where(q => !_seen.Contains(q.id)).ToList();
@@ -277,14 +284,34 @@ namespace TriviaSlop
                 p.score += p.gained;
             }
             State.correctIndex = correctIndex;
+            PlanBrawl();
 
             bool last = State.round >= State.rounds;
+            void ToScores() => SetPhase(Phase.Scores, ScoresTime, () =>
+            {
+                if (last) SetPhase(Phase.Podium, 0, null);
+                else NextQuestion();
+            });
             SetPhase(Phase.Reveal, RevealTime, () =>
-                SetPhase(Phase.Scores, ScoresTime, () =>
-                {
-                    if (last) SetPhase(Phase.Podium, 0, null);
-                    else NextQuestion();
-                }));
+            {
+                if (State.brawls) SetPhase(Phase.Brawl, BrawlTime, ToScores);
+                else ToScores();
+            });
+        }
+
+        /// <summary>
+        /// Every connected player who missed gets bonked by a random player who got it right.
+        /// (Nobody right or everybody right: no hits; the arena plays a slip-up or a victory dance.)
+        /// </summary>
+        void PlanBrawl()
+        {
+            State.brawl.Clear();
+            var winners = State.players.Where(p => p.connected && p.correct).Select(p => p.id).ToList();
+            var losers = State.players.Where(p => p.connected && !p.correct).Select(p => p.id).ToList();
+            if (winners.Count == 0 || losers.Count == 0) return;
+            winners = Shuffle(winners);
+            for (int i = 0; i < losers.Count; i++)
+                State.brawl.Add(new BrawlHit { a = winners[i % winners.Count], v = losers[i] });
         }
 
         // ---------------- publish ----------------
@@ -300,7 +327,7 @@ namespace TriviaSlop
             Changed?.Invoke();
         }
 
-        static List<string> Shuffle(List<string> list)
+        static List<T> Shuffle<T>(List<T> list)
         {
             for (int i = list.Count - 1; i > 0; i--)
             {

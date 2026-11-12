@@ -16,6 +16,7 @@ namespace TriviaSlop
         public string prompt;
         public string correct;
         public string[] distractors;
+        public string group;      // lobby category group; packs may set it, otherwise derived from category
     }
 
     [Serializable]
@@ -48,7 +49,8 @@ namespace TriviaSlop
         /// <summary>Lobby category groups, in display order.</summary>
         public static readonly string[] Groups =
         {
-            "General", "Entertainment", "Science & Nature", "Geography", "History", "Sports", "Arts & Culture",
+            "General", "Movies & TV", "Music", "Books", "Games", "Anime & Cartoons", "Science & Tech",
+            "Animals & Nature", "Geography", "History", "Sports", "Art & Culture", "Food & Drink",
         };
 
         public static bool Loaded { get; private set; }
@@ -90,23 +92,38 @@ namespace TriviaSlop
             Debug.Log($"[QuestionBank] {All.Count} questions loaded from {Packs.Count} pack(s)");
         }
 
-        /// <summary>Maps a raw source category (e.g. "Entertainment: Video Games") to a lobby group.</summary>
+        /// <summary>The lobby group of a question: its pack's own group if set, else mapped from its category.</summary>
+        public static string GroupOf(Question q) =>
+            !string.IsNullOrEmpty(q.group) && Array.IndexOf(Groups, q.group) >= 0 ? q.group : GroupOf(q.category);
+
+        /// <summary>Maps an Open Trivia DB category (e.g. "Entertainment: Video Games") to a lobby group.</summary>
         public static string GroupOf(string category)
         {
-            if (string.IsNullOrEmpty(category)) return "General";
-            if (category.StartsWith("Entertainment")) return "Entertainment";
-            if (category.StartsWith("Science") || category == "Animals") return "Science & Nature";
             switch (category)
             {
+                case "Entertainment: Film":
+                case "Entertainment: Television": return "Movies & TV";
+                case "Entertainment: Music":
+                case "Entertainment: Musicals & Theatres": return "Music";
+                case "Entertainment: Books": return "Books";
+                case "Entertainment: Video Games":
+                case "Entertainment: Board Games": return "Games";
+                case "Entertainment: Comics":
+                case "Entertainment: Japanese Anime & Manga":
+                case "Entertainment: Cartoon & Animations": return "Anime & Cartoons";
+                case "Science & Nature":
+                case "Science: Computers":
+                case "Science: Mathematics":
+                case "Science: Gadgets": return "Science & Tech";
+                case "Animals": return "Animals & Nature";
                 case "Geography": return "Geography";
                 case "History":
                 case "Politics": return "History";
-                case "Sports":
-                case "Vehicles": return "Sports";
+                case "Sports": return "Sports";
                 case "Art":
                 case "Mythology":
-                case "Celebrities": return "Arts & Culture";
-                default: return "General";
+                case "Celebrities": return "Art & Culture";
+                default: return "General"; // General Knowledge, Vehicles
             }
         }
 
@@ -121,7 +138,7 @@ namespace TriviaSlop
         public static int CountInGroups(IList<string> groups)
         {
             if (groups == null || groups.Count == 0) return All.Count;
-            return All.Count(q => groups.Contains(GroupOf(q.category)));
+            return All.Count(q => groups.Contains(GroupOf(q)));
         }
 
         public static string Attribution()

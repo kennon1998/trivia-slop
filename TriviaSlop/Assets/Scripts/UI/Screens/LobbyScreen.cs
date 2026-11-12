@@ -25,7 +25,7 @@ namespace TriviaSlop
         readonly Dictionary<string, JuicyButton> _chips = new();
         RectTransform _codeRow, _hostPanel, _guestPanel;
         TextMeshProUGUI _roundsLabel, _poolLabel, _waitLabel;
-        JuicyButton _start;
+        JuicyButton _start, _brawlToggle;
         string _shownCode = "";
         NetState _state;
 
@@ -85,18 +85,25 @@ namespace TriviaSlop
             var plus = Widgets.CircleButton(_hostPanel, Palette.InkSoft, 72, () => StepRounds(5), "+");
             plus.GetComponent<RectTransform>().Place(0f, 1f, new Vector2(270, -100), new Vector2(72, 72));
 
+            _brawlToggle = UIKit.Button(_hostPanel, "BRAWLS: ON", Palette.Coral, () =>
+            {
+                if (_state != null) Net.I.Send(new Cmd { t = "brawls", on = !_state.brawls });
+            }, 26);
+            _brawlToggle.GetComponent<RectTransform>().Place(0f, 1f, new Vector2(160, -196), new Vector2(262, 56));
+
             var catTitle = UIKit.Text(_hostPanel, "CATEGORIES", 32, Palette.Cream.A(0.8f));
-            catTitle.rectTransform.Place(0.5f, 1f, new Vector2(-90, -20), new Vector2(400, 44));
+            catTitle.rectTransform.Place(0.5f, 1f, new Vector2(-40, -20), new Vector2(400, 44));
             var chips = UIKit.Rect("Chips", _hostPanel);
-            chips.Place(0.5f, 1f, new Vector2(-90, -120), new Vector2(980, 150));
+            chips.Place(0.5f, 1f, new Vector2(-40, -138), new Vector2(980, 180)); // top edge 48 px under the panel top
             var names = new List<string> { "ALL" };
             names.AddRange(QuestionBank.Groups);
             for (int i = 0; i < names.Count; i++)
             {
                 string g = names[i];
-                int col = i % 4, row = i / 4;
-                var chip = UIKit.Button(chips, g.ToUpperInvariant(), Palette.InkSoft, () => ToggleGroup(g), 26);
-                chip.GetComponent<RectTransform>().Place(0.5f, 1f, new Vector2((col - 1.5f) * 244f, -36 - row * 80f), new Vector2(232, 66));
+                // 14 chips (ALL + 13 groups) in a 5 x 3 grid
+                int col = i % 5, row = i / 5;
+                var chip = UIKit.Button(chips, g.ToUpperInvariant(), Palette.InkSoft, () => ToggleGroup(g), 22);
+                chip.GetComponent<RectTransform>().Place(0.5f, 1f, new Vector2((col - 2f) * 196f, -26 - row * 58f), new Vector2(186, 50));
                 _chips[g] = chip;
             }
             _poolLabel = UIKit.Text(_hostPanel, "", 24, Palette.Cream.A(0.55f), false);
@@ -168,6 +175,8 @@ namespace TriviaSlop
 
             // host controls
             _roundsLabel.text = s.rounds.ToString();
+            _brawlToggle.SetLabel(s.brawls ? "BRAWLS: ON" : "BRAWLS: OFF");
+            _brawlToggle.SetColor(s.brawls ? Palette.Coral : Palette.InkSoft);
             foreach (var kv in _chips)
             {
                 bool on = kv.Key == "ALL" ? s.groups.Count == 0 : s.groups.Contains(kv.Key);

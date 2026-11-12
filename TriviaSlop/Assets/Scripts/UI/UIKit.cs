@@ -21,6 +21,8 @@ namespace TriviaSlop
         public static Sprite Star;      // four-point twinkle
         public static Sprite Arc;       // thick round-capped arc (brows, happy eyes, gloss)
         public static Sprite ShadeMoon; // bottom crescent for character shading
+        public static Sprite Cone;      // rounded triangle pointing up (party / wizard hats)
+        public static Sprite Dome;      // top half circle, flat bottom (caps, beanies, helmets)
         public static Texture2D Stripes;
         public static Texture2D Gradient;
 
@@ -48,6 +50,8 @@ namespace TriviaSlop
             Star = MakeStar(64);
             Arc = MakeArc(128, 80);
             ShadeMoon = MakeShadeMoon(128);
+            Cone = MakeCone(96, 128);
+            Dome = MakeDome(128);
             Stripes = MakeStripes(64);
             Gradient = MakeGradient(4, 256);
             Display = Resources.Load<TMP_FontAsset>("Fonts/LilitaOne SDF");
@@ -190,6 +194,46 @@ namespace TriviaSlop
             t.SetPixels32(px);
             t.Apply();
             return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        }
+
+        /// <summary>Isosceles triangle, base at the bottom, softly rounded corners.</summary>
+        static Sprite MakeCone(int w, int h)
+        {
+            var t = NewTex(w, h);
+            var px = new Color32[w * h];
+            var a = new Vector2(4, 4); var b = new Vector2(w - 4, 4); var c = new Vector2(w / 2f, h - 4);
+            var tri = new[] { a, b, c };
+            const float round = 3f;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                float d = Mathf.Min(SegDist(p, a, b), Mathf.Min(SegDist(p, b, c), SegDist(p, c, a)));
+                d = (InPoly(p, tri) ? -d : d) - round;
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(Cov(d) * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0f));
+        }
+
+        /// <summary>Upper half of a circle with a flat bottom edge.</summary>
+        static Sprite MakeDome(int size)
+        {
+            int h = size / 2;
+            var t = NewTex(size, h);
+            var px = new Color32[size * h];
+            float r = size / 2f - 1;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                float d = Mathf.Max(Vector2.Distance(p, new Vector2(size / 2f, 0)) - r, 1f - p.y);
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(Cov(d) * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, size, h), new Vector2(0.5f, 0f));
         }
 
         static Sprite MakeStar(int size)

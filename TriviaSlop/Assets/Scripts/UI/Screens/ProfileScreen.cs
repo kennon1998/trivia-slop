@@ -42,7 +42,11 @@ namespace TriviaSlop
             prev.GetComponent<RectTransform>().Place(0.5f, 0f, new Vector2(-150, 90), new Vector2(90, 90));
             var next = Widgets.CircleButton(pf.transform, Palette.Tangerine, 90, () => CycleFace(1), ">");
             next.GetComponent<RectTransform>().Place(0.5f, 0f, new Vector2(150, 90), new Vector2(90, 90));
-            _faceLabel = UIKit.Text(pf.transform, "LOOK 1", 40, Palette.Cream);
+            _faceLabel = UIKit.Text(pf.transform, "NO HAT", 34, Palette.Cream);
+            _faceLabel.enableAutoSizing = true;
+            _faceLabel.fontSizeMin = 18;
+            _faceLabel.fontSizeMax = 34;
+            _faceLabel.textWrappingMode = TextWrappingModes.NoWrap;
             _faceLabel.rectTransform.Place(0.5f, 0f, new Vector2(0, 90), new Vector2(200, 60));
 
             // right: the form
@@ -139,7 +143,7 @@ namespace TriviaSlop
         void ApplyLook(bool juice)
         {
             _preview.Set(_profile.color, _profile.face);
-            _faceLabel.text = "LOOK " + (_profile.face + 1);
+            _faceLabel.text = Hats.Names[((_profile.face % Hats.Count) + Hats.Count) % Hats.Count].ToUpperInvariant();
             for (int i = 0; i < _swatches.Count; i++)
             {
                 var rt = _swatches[i].GetComponent<RectTransform>();

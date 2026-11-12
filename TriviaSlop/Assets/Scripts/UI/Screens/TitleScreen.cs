@@ -77,11 +77,11 @@ namespace TriviaSlop
 
             // ---------------- characters ----------------
             // left: big yellow waving its right hand, little pink buddy in front
-            Character(new Vector2(0f, 0f), new Vector2(175, 42), 380, Yellow, 3, Avatar.Mood.Idle, 1, Palette.Lemon);
-            Character(new Vector2(0f, 0f), new Vector2(370, 40), 175, Pink, 7, Avatar.Mood.Idle, 1, default);
+            Character(new Vector2(0f, 0f), new Vector2(175, 42), 380, Yellow, 0, Avatar.Mood.Idle, 1, Palette.Lemon);
+            Character(new Vector2(0f, 0f), new Vector2(370, 40), 175, Pink, 0, Avatar.Mood.Idle, 1, default);
             // right: big coral with happy squinty eyes waving its left hand, little lavender buddy
-            Character(new Vector2(1f, 0f), new Vector2(-175, 42), 380, Coral, 3, Avatar.Mood.Happy, -1, Palette.Coral);
-            Character(new Vector2(1f, 0f), new Vector2(-370, 40), 175, Lavender, 7, Avatar.Mood.Idle, -1, default);
+            Character(new Vector2(1f, 0f), new Vector2(-175, 42), 380, Coral, 0, Avatar.Mood.Happy, -1, Palette.Coral);
+            Character(new Vector2(1f, 0f), new Vector2(-370, 40), 175, Lavender, 0, Avatar.Mood.Idle, -1, default);
 
             _credits = UIKit.Text(Root, "", 20, Palette.Ink.A(0.55f), false);
             _credits.rectTransform.Place(0.5f, 0f, new Vector2(0, 18), new Vector2(1100, 30));

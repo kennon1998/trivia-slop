@@ -18,7 +18,8 @@ namespace TriviaSlop
     /// </summary>
     public class Avatar : MonoBehaviour
     {
-        public const int FaceCount = 8;
+        /// <summary>Number of looks; a look is the hat the character wears (see Hats).</summary>
+        public static int FaceCount => Hats.Count;
         /// <summary>Correct answers in a row that set a player on fire.</summary>
         public const int FireAt = 3;
         /// <summary>Misses in a row that make a player cry.</summary>
@@ -34,12 +35,12 @@ namespace TriviaSlop
             public float phase;
         }
 
-        RectTransform _root, _body, _torso, _faceRoot, _eyeL, _eyeR, _pupilL, _pupilR, _mouth, _tongue, _topper;
+        RectTransform _root, _body, _torso, _faceRoot, _eyeL, _eyeR, _pupilL, _pupilR, _mouth, _tongue, _hat;
         RectTransform _browL, _browR, _happyL, _happyR, _crown;
-        Image _fill, _shade, _mouthImg, _topperImg, _handL, _handR, _footL, _footR, _armImgL, _armImgR;
+        Image _fill, _shade, _mouthImg, _handL, _handR, _footL, _footR, _armImgL, _armImgR;
         Arm _armL, _armR;
         Mood _mood = Mood.Idle;
-        float _phase, _nextBlink, _blinkT = -1, _lookT, _eyeOpen = 1f, _eyeScale = 1f;
+        float _phase, _nextBlink, _blinkT = -1, _lookT, _eyeOpen = 1f, _eyeScale = 1f, _hatRot;
         Vector2 _look, _lookTarget;
         int _faceIdx, _waveSide;
         AvatarFire _fire;
@@ -99,10 +100,6 @@ namespace TriviaSlop
 
             _armL = MakeArm(-1, out _armImgL, out _handL);
             _armR = MakeArm(1, out _armImgR, out _handR);
-
-            _topper = UIKit.Rect("Topper", _torso);
-            _topperImg = _topper.gameObject.AddComponent<Image>();
-            _topperImg.raycastTarget = false;
 
             var outline = UIKit.Img(_torso, UIKit.Circle, Palette.Ink, "Outline");
             outline.rectTransform.Stretch(-InkW, -InkW, -InkW, -InkW);
@@ -220,40 +217,15 @@ namespace TriviaSlop
             ApplyFace();
         }
 
-        /// <summary>Face variants: eye size and a topper (antenna bobble, tuft, bow or none).</summary>
+        /// <summary>The look: which hat the character wears.</summary>
         void ApplyFace()
         {
-            float D = Head;
-            _eyeScale = (_faceIdx % 3) switch { 0 => 1f, 1 => 1.12f, _ => 0.88f };
-            _eyeL.localScale = _eyeR.localScale = new Vector3(_eyeScale, _eyeScale * _eyeOpen, 1);
-
-            _topper.anchorMin = _topper.anchorMax = new Vector2(0.5f, 1f);
-            _topper.localRotation = Quaternion.identity;
-            _topperImg.type = Image.Type.Simple;
-            switch (_faceIdx % 4)
+            if (_hat) Destroy(_hat.gameObject);
+            _hat = Hats.Build(_torso, _faceIdx, Head);
+            if (_hat)
             {
-                case 0: // antenna bobble
-                    _topperImg.sprite = UIKit.Circle;
-                    _topper.sizeDelta = new Vector2(D * 0.2f, D * 0.2f);
-                    _topper.anchoredPosition = new Vector2(0, D * 0.06f);
-                    _topperImg.color = Palette.Lemon;
-                    break;
-                case 1: // tuft
-                    _topperImg.sprite = UIKit.Rounded;
-                    _topperImg.type = Image.Type.Sliced;
-                    _topper.sizeDelta = new Vector2(D * 0.12f, D * 0.3f);
-                    _topper.anchoredPosition = new Vector2(D * 0.04f, D * 0.06f);
-                    _topper.localRotation = Quaternion.Euler(0, 0, -18f);
-                    _topperImg.color = Palette.Ink;
-                    break;
-                case 2: // bow
-                    _topperImg.sprite = UIKit.Rounded;
-                    _topperImg.type = Image.Type.Sliced;
-                    _topper.sizeDelta = new Vector2(D * 0.4f, D * 0.15f);
-                    _topper.anchoredPosition = new Vector2(D * 0.2f, -D * 0.04f);
-                    _topper.localRotation = Quaternion.Euler(0, 0, 22f);
-                    _topperImg.color = Palette.Bubblegum.Lighten(0.2f);
-                    break;
+                _hatRot = _hat.localEulerAngles.z;
+                if (_crown) _crown.SetAsLastSibling(); // the crown always sits on top
             }
             UpdateTopper();
             SetMood(_mood);
@@ -261,8 +233,7 @@ namespace TriviaSlop
 
         void UpdateTopper()
         {
-            _topper.gameObject.SetActive(_faceIdx % 4 != 3 && !_crowned);
-            _topper.SetSiblingIndex(_fire ? 1 : 0);
+            if (_hat) _hat.gameObject.SetActive(!_crowned); // the crown replaces the hat while worn
         }
 
         public void SetMood(Mood m)
@@ -445,8 +416,9 @@ namespace TriviaSlop
             _pupilL.anchoredPosition = off;
             _pupilR.anchoredPosition = off;
 
-            if (_topper.gameObject.activeSelf && _faceIdx % 4 == 0)
-                _topper.anchoredPosition = new Vector2(Mathf.Sin((t + _phase) * 3f) * Head * 0.03f, Head * 0.06f);
+            // the hat wobbles a little on the head
+            if (_hat && _hat.gameObject.activeSelf)
+                _hat.localRotation = Quaternion.Euler(0, 0, _hatRot + Mathf.Sin((t + _phase) * 2.2f) * 2.5f);
         }
 
         void UpdateArm(Arm a, float t, float dt)

@@ -40,6 +40,10 @@ namespace TriviaSlop
         public static readonly Color TurquoiseDeep = H("#12A9BE");  // logo drop shadow, depth
         public static readonly Color Coral = H("#FF6B5E");
 
+        // Brawl arena
+        public static readonly Color Earth = H("#9C6B4A");
+        public static readonly Color EarthDark = H("#7A4F36");
+
         // Accent
         public static readonly Color Tangerine = H("#FF8A1F");  // titles, timer, highlights
 

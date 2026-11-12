@@ -3,7 +3,15 @@ using System.Collections.Generic;
 
 namespace TriviaSlop
 {
-    public enum Phase { Lobby, Intro, Question, Reveal, Scores, Podium }
+    public enum Phase { Lobby, Intro, Question, Reveal, Scores, Podium, Brawl }
+
+    /// <summary>One hit in the post-question brawl: attacker (got it right) bonks victim (didn't).</summary>
+    [Serializable]
+    public class BrawlHit
+    {
+        public ulong a;
+        public ulong v;
+    }
 
     [Serializable]
     public class PlayerInfo
@@ -45,6 +53,8 @@ namespace TriviaSlop
         public string difficulty;
         public string prompt;
         public string[] choices = new string[0];
+        public bool brawls = true;                   // host setting: play the brawl after each reveal
+        public List<BrawlHit> brawl = new();         // who bonks whom this round
         public int correctIndex = -1; // -1 until reveal
 
         public PlayerInfo Find(ulong id) => players.Find(p => p.id == id);
@@ -63,6 +73,7 @@ namespace TriviaSlop
         public int rounds;
         public List<string> groups = new();
         public int emote;
+        public bool on;
     }
 
     /// <summary>The local player's chosen look, saved between sessions.</summary>

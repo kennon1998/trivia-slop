@@ -12,7 +12,7 @@ namespace TriviaSlop
     /// </summary>
     public class Sfx : MonoBehaviour
     {
-        public enum Id { Click, Hover, Blip, Lock, Correct, Wrong, Tick, Whoosh, Join, Sting, Reveal, CountTick }
+        public enum Id { Click, Hover, Blip, Lock, Correct, Wrong, Tick, Whoosh, Join, Sting, Reveal, CountTick, Punch, Ding, Slip, Boing }
 
         const int Rate = 44100;
         static Sfx _i;
@@ -25,7 +25,7 @@ namespace TriviaSlop
 
         public static float MusicVolume
         {
-            get => PlayerPrefs.GetFloat("vol.music", 0.6f);
+            get => PlayerPrefs.GetFloat("vol.music", 0.3f);
             set { PlayerPrefs.SetFloat("vol.music", Mathf.Clamp01(value)); if (_i) _i.ApplyMusicVolume(); }
         }
 
@@ -38,6 +38,11 @@ namespace TriviaSlop
         public static void Init()
         {
             if (_i) return;
+            if (PlayerPrefs.GetInt("vol.music.v2", 0) == 0)
+            {
+                if (PlayerPrefs.HasKey("vol.music")) PlayerPrefs.SetFloat("vol.music", PlayerPrefs.GetFloat("vol.music") * 0.5f);
+                PlayerPrefs.SetInt("vol.music.v2", 1);
+            }
             var go = new GameObject("Sfx");
             DontDestroyOnLoad(go);
             _i = go.AddComponent<Sfx>();
@@ -70,6 +75,10 @@ namespace TriviaSlop
             _clips[Id.Sting] = Notes("sting", new[] { 523.25f, 659.25f, 783.99f, 1046.5f, 783.99f, 1046.5f }, 0.12f, Wave.Square, 0.25f, 0.45f);
             _clips[Id.Reveal] = Sweep("reveal", 0.3f, 300, 900, Wave.Triangle, 0.35f);
             _clips[Id.CountTick] = Sweep("count", 0.03f, 1200, 1250, Wave.Sine, 0.18f);
+            _clips[Id.Punch] = Punch();
+            _clips[Id.Ding] = Notes("ding", new[] { 1567.98f, 2093f }, 0.06f, Wave.Sine, 0.3f, 0.5f);
+            _clips[Id.Slip] = Sweep("slip", 0.35f, 900, 180, Wave.Triangle, 0.4f);
+            _clips[Id.Boing] = Boing();
 
             _musicLoop = BuildMusic();
             _music.clip = _musicLoop;
@@ -188,6 +197,40 @@ namespace TriviaSlop
                 d[i] = (x - y) * Mathf.Pow(1f - t, 3f) * vol; // high-passed burst
             }
             return Make(name, d);
+        }
+
+        /// <summary>Cartoon punch: a low thump under a short noise smack.</summary>
+        static AudioClip Punch()
+        {
+            int n = (int)(Rate * 0.22f);
+            var d = new float[n];
+            var rng = new System.Random(5);
+            double ph = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                ph += Mathf.Lerp(160f, 50f, Mathf.Min(1f, t / 0.12f)) / Rate;
+                float thump = Mathf.Sin(2f * Mathf.PI * (float)ph) * Mathf.Exp(-t * 22f) * 0.8f;
+                float smack = (float)(rng.NextDouble() * 2 - 1) * Mathf.Exp(-t * 60f) * 0.5f;
+                d[i] = thump + smack;
+            }
+            return Make("punch", d);
+        }
+
+        /// <summary>Springy boing: a sine with a wobbling pitch.</summary>
+        static AudioClip Boing()
+        {
+            int n = (int)(Rate * 0.35f);
+            var d = new float[n];
+            double ph = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                float f = 260f + 140f * Mathf.Sin(t * 40f) * Mathf.Exp(-t * 6f) + 120f * t;
+                ph += f / Rate;
+                d[i] = Mathf.Sin(2f * Mathf.PI * (float)ph) * Mathf.Exp(-t * 5f) * 0.45f;
+            }
+            return Make("boing", d);
         }
 
         static AudioClip Whoosh(string name, float seconds)

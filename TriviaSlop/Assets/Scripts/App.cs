@@ -27,6 +27,7 @@ namespace TriviaSlop
         public GameScreen Game { get; private set; }
         public ScoreScreen Scores { get; private set; }
         public PodiumScreen Podium { get; private set; }
+        public BrawlScreen Brawl { get; private set; }
         public SettingsPanel Settings { get; private set; }
 
         RectTransform _screens, _overlay;
@@ -109,6 +110,7 @@ namespace TriviaSlop
             Game = Make<GameScreen>("Game");
             Scores = Make<ScoreScreen>("Scores");
             Podium = Make<PodiumScreen>("Podium");
+            Brawl = Make<BrawlScreen>("Brawl");
 
             Confetti.Create(CanvasRoot);
 
@@ -187,6 +189,7 @@ namespace TriviaSlop
                 Phase.Lobby => Lobby,
                 Phase.Scores => Scores,
                 Phase.Podium => Podium,
+                Phase.Brawl => Brawl,
                 _ => Game,
             };
             bool phaseChanged = s.phase != _lastPhase || s.round != _lastRound;

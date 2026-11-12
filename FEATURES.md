@@ -5,7 +5,7 @@ This document covers everything currently in the game: what players see, how eac
 **Engine:** Unity 6000.6.6f1, Universal Render Pipeline (2D)
 **Players:** 1–8, each on their own device, online
 **Platforms:** Windows/Steam first; the project is set up so mobile can be added later
-**Question pool:** 5,296 questions across 24 categories
+**Question pool:** 24,038 questions in 13 lobby categories
 
 ---
 
@@ -13,7 +13,7 @@ This document covers everything currently in the game: what players see, how eac
 
 ```
 Title → Profile (name, color, look) → Host or Join → Lobby
-   → [ Round intro → Question (20 s) → Reveal → Scoreboard ] × rounds
+   → [ Round intro → Question (20 s) → Reveal → Brawl (3 s) → Scoreboard ] × rounds
    → Winner podium → Play Again (back to Lobby) or Leave
 ```
 
@@ -39,7 +39,7 @@ The menu is built to match the mockup in `Design/reference/main-menu-mockup.png`
 ### 2.2 Profile screen (`UI/Screens/ProfileScreen.cs`)
 - Used for both hosting and joining. The title changes to "HOST A ROOM" or "JOIN A ROOM".
 - **Avatar preview** on a pedestal. It bounces and grins every time you change something, and you can poke it.
-- **Look picker:** `<` / `>` arrows cycle through 8 looks: three eye sizes combined with an antenna bobble, a hair tuft, a bow or no topper.
+- **Hat picker:** `<` / `>` arrows cycle through 11 looks, with the hat's name shown between the arrows: No Hat, Party Hat, Cap, Beanie, Top Hat, Cowboy Hat, Propeller Cap, Chef Hat, Wizard Hat, Viking Helmet and Flower (§6.5).
 - **Name field:** up to 12 characters, with a small typing tick sound.
 - **Color swatches:** 8 colors. The selected one grows; the others shrink slightly.
 - **Room code field** (join only): 6 letters or digits, uppercased automatically.
@@ -55,7 +55,8 @@ The menu is built to match the mockup in `Design/reference/main-menu-mockup.png`
   - When someone joins, their slot pops elastically, the avatar hops, a chime plays and a small burst of confetti fires in their color.
 - **Host controls:**
   - **Rounds** stepper (− / +), from 5 to 30 in steps of 5.
-  - **Category chips:** ALL, General, Entertainment, Science & Nature, Geography, History, Sports, and Arts & Culture. Pick several, or ALL. The live count of questions in your pool shows above START.
+  - **Category chips (13 plus ALL):** General, Movies & TV, Music, Books, Games, Anime & Cartoons, Science & Tech, Animals & Nature, Geography, History, Sports, Art & Culture, and Food & Drink. Pick several, or ALL. The live count of questions in your pool shows above START.
+  - **BRAWLS: ON / OFF** turns the post-question brawl (§2.5) on or off for the room.
   - **START!** is disabled if no questions are loaded.
 - **Everyone else** sees "waiting for **[host]** to start".
 
@@ -94,7 +95,16 @@ The menu is built to match the mockup in `Design/reference/main-menu-mockup.png`
 - Correct answers fire 46 confetti pieces from the right tile, flash the screen mint and play a rising arpeggio. Wrong answers shake the card and play a descending buzz.
 - On the strip, players who were right grin, hop and float "+points" upward. Wrong players frown, and players who didn't answer look shocked.
 
-### 2.5 Scoreboard (`UI/Screens/ScoreScreen.cs`)
+### 2.5 Brawl (`UI/Screens/BrawlScreen.cs`)
+About 3 seconds of slapstick after every reveal (the host can turn it off in the lobby):
+- Everyone drops onto a floating grassy island, and a banner slams in with a screen flash.
+- **BRAWL!** (some right, some wrong): each player who missed is assigned a random player who got it right. The winner winds up, dashes over with a hop and bonks them. A comic **POW! / BONK! / WHAM! / BOOP! / KAPOW! / SMACK!** burst pops with sparks and screen shake, and the loser spins off the map in an arc, shrinking, until they twinkle out at the edge with a *ding*. Winners who hit several players take them on one after another, then everyone left cheers.
+- **WIPEOUT!** (nobody right): banana peels slide in, and everyone slips, flips onto their back and lies there with dizzy stars circling.
+- **FLAWLESS!** (everybody right): a confetti burst and a wave of victory hops.
+- The host decides who hits whom (`TriviaHost.PlanBrawl`), so every screen plays the same fight. Streak flames and tears stay on during the brawl.
+- New synthesized sounds: punch, ding, slip and boing.
+
+### 2.6 Scoreboard (`UI/Screens/ScoreScreen.cs`)
 Shown after every reveal, for about 6 seconds:
 1. Rows fly in from the left in the **previous** ranking order.
 2. "+points" pills pop in, scores count up with ticking sounds, and the bars grow. Players who scored grin and hop; the rest frown.
@@ -105,7 +115,7 @@ Each row shows rank, avatar, name, a **streak badge** (2+ in a row), a score bar
 
 The footer reads "next question coming up… (N of M done)" or "FINAL RESULTS NEXT!".
 
-### 2.6 Winner podium (`UI/Screens/PodiumScreen.cs`)
+### 2.7 Winner podium (`UI/Screens/PodiumScreen.cs`)
 The finale plays as a sequence:
 1. A tangerine screen flash, a six-note fanfare (with the music ducked underneath) and a burst of confetti.
 2. The banner reads **YOU WIN!**, **[NAME] WINS!** or **IT'S A TIE!**.
@@ -117,14 +127,14 @@ The finale plays as a sequence:
 6. Places 4 to 8 appear as chips underneath.
 7. Confetti rains down, then the buttons appear. The host sees **PLAY AGAIN** (everyone returns to the lobby with scores reset); everyone sees **LEAVE**.
 
-### 2.7 Settings panel (`UI/SettingsPanel.cs`)
+### 2.8 Settings panel (`UI/SettingsPanel.cs`)
 - Opens from the title screen, or with **Esc** at any time.
 - **Music** and **Sounds** sliders (saved; the sounds slider plays a test blip as you drag).
 - **Fullscreen / Windowed** toggle.
 - **LEAVE ROOM** (only while in a room).
 - **BACK TO GAME** closes it. The panel scales in over a dimmed backdrop.
 
-### 2.8 Toasts and transitions (`App.cs`)
+### 2.9 Toasts and transitions (`App.cs`)
 - **Toasts:** a cream pill slides down from the top for messages such as "Room code copied!", connection errors or "The host closed the room."
 - **Screen fades:** 0.15 s out and 0.15 s in between every screen.
 - **Screen flash:** a full-screen color flash for big moments.
@@ -216,16 +226,33 @@ Built to match `Design/reference/character-model.png`, entirely from procedural 
   | Shocked | open, brows high | little "O" | thrown up |
 
 - **Waving:** the title characters wave one hand while the other relaxes.
-- **Eight looks:** three eye sizes combined with a bobbling antenna, a tuft, a bow or no topper.
+- **Hats:** each player picks a hat as their look (§6.5).
 - **Streak effects** (§3) are fitted to the new body. Flames burn from the top of the head behind the arms. When crying, tears fall from the new eyes and the arms droop and tremble.
 
 ### 6.4 Crown (`UI/Twinkle.cs`, `UIKit.MakeCrown`, `Avatar.SetCrown`)
 - A procedurally drawn gold crown: three spikes topped with shiny balls, a tangerine band set with bubblegum, sky and mint jewels, a gradient body with edge shine, a chunky ink outline and a drop shadow.
 - Four-point sparkles twinkle around it.
-- The crown sits **on the character's head**, tilted, and moves with every breath, hop and cheer. It pops on with an elastic bounce, and the topper hides while it's worn.
+- The crown sits **on the character's head**, tilted, and moves with every breath, hop and cheer. It pops on with an elastic bounce, and replaces the player's hat while it's worn.
 - It's worn by the host in the lobby, the leader on the scoreboard and the winner on the podium (who is crowned right after landing).
 
-### 6.5 Typography
+### 6.5 Hats (`UI/Hats.cs`, `UI/PropellerSpin.cs`)
+Built from simple shapes with the same chunky navy outline as the characters. They sit on the head, wobble gently and ride along with every hop and breath.
+
+| Hat | Details |
+|---|---|
+| No Hat | the plain character, as in the reference model |
+| Party Hat | pink cone with polka dots and a yellow pompom, tilted |
+| Cap | sky-blue baseball cap with the brim to the side |
+| Beanie | mint knit dome, darker cuff and a cream pompom |
+| Top Hat | charcoal top hat with a coral band |
+| Cowboy Hat | tan crown, wide brim and a leather band |
+| Propeller Cap | yellow and coral cap whose propeller really spins |
+| Chef Hat | three puffy cream puffs on a band |
+| Wizard Hat | purple cone and brim with yellow stars |
+| Viking Helmet | steel dome, bronze band and curved horns |
+| Flower | a pink flower tucked on the side of the head |
+
+### 6.6 Typography
 - **Lilita One** for titles, buttons and numbers, with a thick ink outline and drop shadow on headline text.
 - **Fredoka** for questions, answers and names, and **Fredoka Bold** for the TriviaSlop logo.
 - Both are SIL Open Font License (license files are in `Assets/Fonts`).
@@ -247,19 +274,63 @@ Every sound is **synthesized in code** for now, so there are no audio files to l
 | Reveal | The drumroll before the answer |
 | Sting | The winner fanfare |
 | Count tick | Scoreboard count-ups |
+| Punch / Ding / Slip / Boing | The brawl: hits, knock-out twinkles, banana slips and victory hops |
 
 - Every one-shot gets a small random pitch variation so repeats don't grate.
-- Music and sound-effect volumes are saved and set from the Settings panel.
+- Music starts at **30%** volume and sound effects at 80%. Both are saved and set from the Settings panel. (Players who had already set a music level have it halved once.)
 
 ---
 
 ## 8. Questions (`Core/QuestionBank.cs`, `StreamingAssets/Questions/`)
-- **5,296 questions** from Open Trivia Database (CC BY-SA 4.0), kept **unmodified** in their own file and credited on the title screen.
-- Formats: multiple choice (4 answers, shuffled every time) and true/false.
-- Difficulty comes from the source: easy, medium or hard.
-- The source's 24 categories map into **7 lobby groups**.
-- **Add your own:** drop another `*.json` pack (same schema) into `StreamingAssets/Questions/` and it loads automatically.
-- `npm run fetch-questions` re-downloads the Open Trivia DB pack.
+**24,038 questions** in two packs:
+
+| Pack | Questions | Where it comes from | License |
+|---|---|---|---|
+| `opentdb.json` | 5,296 | Open Trivia Database, verified set, kept **unmodified** in its own file | CC BY-SA 4.0, credited on the title screen |
+| `factpack.json` | 18,742 | **Trivia Slop Fact Pack**: original questions generated from Wikidata facts by `scripts/build-fact-pack.mjs` | Our wording; the facts are CC0 public domain |
+
+**How the fact pack is made.** Fixed question templates are written for this game ("Who directed the film X (1994)?", "What is the capital of Y?", "Which of these actors appeared in Z?"). The builder fills them from Wikidata through the QLever query engine.
+- **Wrong answers** come from the same kind of fact: other directors from the same era, other capitals, other current countries, or plausible nearby years.
+- **Difficulty** comes from fame: Wikipedia language-link counts, ranked within each template.
+- **Quality filters:**
+  - only subjects with a single clear answer, such as one director or one author;
+  - no giveaway questions, like a landmark whose name contains the answer;
+  - "which country" answers and wrong answers are always current countries;
+  - every question must have four distinct answers.
+- **No AI wrote any of it**, so Steam's AI-content disclosure doesn't apply.
+- Every question keeps a `source` link to its Wikidata item.
+- Rebuild it with `npm run build-facts` (add `-- --fresh` to re-query).
+
+**Fact pack templates.**
+- **Geography:** world capitals (both directions), continents, currencies, official languages, largest-population showdowns, U.S. state capitals, cities, landmarks, rivers, mountains, tallest-mountain showdowns.
+- **Science & Tech:** chemical element names, symbols, atomic numbers and discoverers; programming-language designers and release years.
+- **Animals & Nature:** animal classes (mammal, bird, reptile…), dog-breed origins.
+- **Food & Drink:** dishes, cheeses and drinks by country.
+- **Movies & TV:** film directors and release years, "which actor appeared in…", TV networks and first-air years.
+- **Books:** authors and publication years.
+- **Anime & Cartoons:** manga creators and start years, anime studios.
+- **Music:** album and song artists and years, band home countries and formation years, composers.
+- **Games:** video game developers and release years.
+- **Art & Culture:** painters and painting years.
+- **Sports:** athletes' sports, football clubs' countries, Olympic host cities.
+- **History:** U.S. presidents by number, war start years.
+- **General:** company founders and headquarters countries.
+
+**Questions per lobby category:**
+
+| Category | Questions | Category | Questions |
+|---|---|---|---|
+| Movies & TV | 4,609 | Science & Tech | 1,267 |
+| Geography | 3,177 | General | 907 |
+| Music | 3,167 | Art & Culture | 893 |
+| Books | 2,693 | Anime & Cartoons | 849 |
+| Games | 2,517 | Animals & Nature | 826 |
+| Sports | 2,065 | History | 628 |
+| | | Food & Drink | 440 |
+
+- **Formats:** multiple choice (4 answers, shuffled every time) and true/false (Open Trivia DB only).
+- **Repeats:** the host remembers the last 3,000 questions asked, so repeats are rare.
+- **Add your own:** drop another `*.json` pack (same schema, with an optional `group` field) into `StreamingAssets/Questions/` and it loads automatically.
 
 ---
 
