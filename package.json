@@ -1,0 +1,10 @@
+{
+  "name": "trivia-slop-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Build tools for the trivia question bank (the game itself is a Unity project).",
+  "scripts": {
+    "fetch-questions": "node scripts/fetch-opentdb.mjs"
+  }
+}

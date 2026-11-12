@@ -1,0 +1,68 @@
+using UnityEngine;
+
+namespace TriviaSlop
+{
+    /// <summary>
+    /// Art bible — the single source for every color in the game.
+    /// Style: candy-pop TV game show; chunky rounded cards with thick ink outlines and drop shadows
+    ///        bouncing on a deep grape stage; everything wobbles, pops and squashes.
+    /// Mood:  TV studio after dark; the answer colors are the light — soft colored blobs drift
+    ///        behind the cards, a spotlight glows from top-center, confetti is the payoff light.
+    /// </summary>
+    public static class Palette
+    {
+        static Color H(string hex)
+        {
+            ColorUtility.TryParseHtmlString(hex, out var c);
+            return c;
+        }
+
+        // Stage
+        public static readonly Color Stage = H("#24104F");      // background base
+        public static readonly Color StageGlow = H("#5B2A9E");  // gradient top, spotlight
+        public static readonly Color StageDeep = H("#170A36");  // gradient bottom
+
+        // Cards & ink
+        public static readonly Color Cream = H("#FFF6E9");      // question card, light text
+        public static readonly Color Ink = H("#1A0B33");        // outlines, shadows, dark text
+        public static readonly Color InkSoft = H("#3A2466");    // inactive panels, empty slots
+        public static readonly Color Muted = H("#8A7BA8");      // wrong answers, disabled
+
+        // Answer tiles (A, B, C, D)
+        public static readonly Color Bubblegum = H("#FF4F7B");
+        public static readonly Color Sky = H("#2EC4F1");
+        public static readonly Color Lemon = H("#FFC933");
+        public static readonly Color Mint = H("#2EE59D");
+
+        // Accent
+        public static readonly Color Tangerine = H("#FF8A1F");  // titles, timer, highlights
+
+        public static readonly Color White = H("#FFFFFF");      // neutral sprite tint only
+        public static readonly Color Clear = new Color(1, 1, 1, 0);
+
+        public static readonly Color[] Answer = { Bubblegum, Sky, Lemon, Mint };
+
+        /// <summary>One distinct color per player slot.</summary>
+        public static readonly Color[] Players =
+        {
+            H("#FF4F7B"), // bubblegum
+            H("#FF8A1F"), // tangerine
+            H("#FFC933"), // lemon
+            H("#2EE59D"), // mint
+            H("#2EC4F1"), // sky
+            H("#4F6BFF"), // cobalt
+            H("#B04DFF"), // grape
+            H("#FF5BD1"), // hot pink
+        };
+
+        public static Color PlayerColor(int i) => Players[((i % Players.Length) + Players.Length) % Players.Length];
+
+        public static Color A(this Color c, float alpha) => new Color(c.r, c.g, c.b, alpha);
+
+        public static Color Darken(this Color c, float amount) =>
+            Color.Lerp(c, Ink, amount);
+
+        public static Color Lighten(this Color c, float amount) =>
+            Color.Lerp(c, Cream, amount);
+    }
+}

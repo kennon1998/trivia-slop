@@ -1,0 +1,86 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TriviaSlop
+{
+    /// <summary>
+    /// The stage: vertical grape gradient, slow-scrolling diagonal stripes, a top spotlight and
+    /// answer-colored glow blobs drifting at fractional speeds (2D parallax). Always alive, even in menus.
+    /// </summary>
+    public class Backdrop : MonoBehaviour
+    {
+        RawImage _stripes;
+        Image _spot;
+        readonly List<(RectTransform rt, Vector2 home, float speed, float phase, float radius)> _blobs = new();
+        Color _tint = Palette.White;
+        public float pulse; // set >0 to briefly brighten (e.g. on correct answer)
+
+        public static Backdrop Create(Transform parent)
+        {
+            var rt = UIKit.Rect("Backdrop", parent).Stretch();
+            var b = rt.gameObject.AddComponent<Backdrop>();
+            b.Build(rt);
+            return b;
+        }
+
+        void Build(RectTransform root)
+        {
+            var grad = UIKit.Rect("Gradient", root).Stretch().gameObject.AddComponent<RawImage>();
+            grad.texture = UIKit.Gradient;
+            grad.raycastTarget = false;
+
+            // drifting glow blobs, back layer (slow, big) to front layer (faster, smaller)
+            Color[] cols = { Palette.Bubblegum, Palette.Sky, Palette.Lemon, Palette.Mint, Palette.Tangerine, Palette.Sky, Palette.Bubblegum };
+            for (int i = 0; i < cols.Length; i++)
+            {
+                float layer = i / (float)(cols.Length - 1);
+                var img = UIKit.Img(root, UIKit.Soft, cols[i].A(Mathf.Lerp(0.16f, 0.24f, layer)), "Blob");
+                float size = Mathf.Lerp(900f, 420f, layer);
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                img.rectTransform.sizeDelta = new Vector2(size, size);
+                var home = new Vector2(Random.Range(-900f, 900f), Random.Range(-480f, 480f));
+                _blobs.Add((img.rectTransform, home, Mathf.Lerp(0.05f, 0.14f, layer), Random.value * 10f, Mathf.Lerp(120f, 260f, layer)));
+            }
+
+            _stripes = UIKit.Rect("Stripes", root).Stretch().gameObject.AddComponent<RawImage>();
+            _stripes.texture = UIKit.Stripes;
+            _stripes.color = Palette.White.A(0.022f);
+            _stripes.raycastTarget = false;
+
+            _spot = UIKit.Img(root, UIKit.Soft, Palette.StageGlow.Lighten(0.25f).A(0.35f), "Spotlight");
+            _spot.rectTransform.anchorMin = _spot.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            _spot.rectTransform.sizeDelta = new Vector2(1800, 900);
+            _spot.rectTransform.anchoredPosition = new Vector2(0, -60);
+
+            var vignette = UIKit.Img(root, UIKit.Soft, Palette.StageDeep.A(0f), "Vignette");
+            vignette.rectTransform.Stretch();
+        }
+
+        /// <summary>Shift the stage glow toward a color (e.g. the correct answer's).</summary>
+        public void Tint(Color c, float amount)
+        {
+            _tint = Color.Lerp(Palette.White, c, amount);
+        }
+
+        void Update()
+        {
+            float t = Time.unscaledTime;
+            var aspect = Mathf.Max(1f, Screen.width / (float)Mathf.Max(1, Screen.height));
+            float scale = 1080f / 64f;
+            _stripes.uvRect = new Rect(t * 0.02f, t * 0.01f, aspect * scale / 2f, scale / 2f);
+
+            foreach (var b in _blobs)
+            {
+                var p = b.home + new Vector2(Mathf.Sin(t * b.speed + b.phase) * b.radius, Mathf.Cos(t * b.speed * 0.8f + b.phase * 1.3f) * b.radius * 0.6f);
+                b.rt.anchoredPosition = p;
+                float s = 1f + Mathf.Sin(t * b.speed * 2f + b.phase) * 0.08f + pulse * 0.25f;
+                b.rt.localScale = new Vector3(s, s, 1);
+            }
+
+            pulse = Mathf.MoveTowards(pulse, 0f, Time.unscaledDeltaTime * 1.5f);
+            var spot = Palette.StageGlow.Lighten(0.25f) * _tint;
+            _spot.color = spot.A(0.32f + Mathf.Sin(t * 0.7f) * 0.04f + pulse * 0.25f);
+        }
+    }
+}
