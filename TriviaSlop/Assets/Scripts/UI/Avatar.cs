@@ -4,9 +4,17 @@ using UnityEngine.UI;
 namespace TriviaSlop
 {
     /// <summary>
-    /// A bouncy blob character built from primitives: body circle in the player's color, two eyes
-    /// that blink and look around, a mouth that reacts to moods, and an optional topper.
-    /// Nothing is statuary: it breathes (sine squash) and blinks on its own.
+    /// The Trivia Slop character (see Design/reference/character-model.png): a glossy round body with a
+    /// shaded underside, arched brows, big outlined eyes, an open smile with a tongue, ball hands on
+    /// stubby arms and two round feet, all in thick navy ink. Built from procedural sprites so it
+    /// recolors per player and animates freely.
+    ///
+    /// Alive at all times: breathes (head squashes over planted feet), blinks, looks around and sways
+    /// its arms. Moods change the brows, eyes, mouth and arm pose. Streaks add fire or tears, and the
+    /// host / leader / winner wears a crown on its head.
+    ///
+    /// Layout inside the avatar rect (size S): head diameter D = 0.8 S, centered at 0.56 S;
+    /// feet at the bottom; hands reach slightly past the rect sides.
     /// </summary>
     public class Avatar : MonoBehaviour
     {
@@ -15,22 +23,35 @@ namespace TriviaSlop
         public const int FireAt = 3;
         /// <summary>Misses in a row that make a player cry.</summary>
         public const int CryAt = 3;
+
         public enum Mood { Idle, Happy, Sad, Thinking, Shocked }
 
-        RectTransform _root, _body, _eyeL, _eyeR, _pupilL, _pupilR, _mouth, _topper;
-        Image _bodyImg, _mouthImg, _topperImg;
+        class Arm
+        {
+            public RectTransform pivot;   // shoulder
+            public float side;            // -1 left, +1 right
+            public float angle;           // current, degrees out from hanging straight down
+            public float phase;
+        }
+
+        RectTransform _root, _body, _torso, _faceRoot, _eyeL, _eyeR, _pupilL, _pupilR, _mouth, _tongue, _topper;
+        RectTransform _browL, _browR, _happyL, _happyR, _crown;
+        Image _fill, _shade, _mouthImg, _topperImg, _handL, _handR, _footL, _footR, _armImgL, _armImgR;
+        Arm _armL, _armR;
         Mood _mood = Mood.Idle;
-        float _phase, _nextBlink, _blinkT = -1, _lookT;
+        float _phase, _nextBlink, _blinkT = -1, _lookT, _eyeOpen = 1f, _eyeScale = 1f;
         Vector2 _look, _lookTarget;
-        int _face;
+        int _faceIdx, _waveSide;
         AvatarFire _fire;
         AvatarTears _tears;
-        RectTransform _browL, _browR;
-        bool _crying, _burning;
-        float _eyeOpen = 1f;
+        bool _crying, _burning, _crowned;
+        Color _color;
 
         public float Size { get; private set; }
+        public float Head => Size * 0.8f;
         public bool Breathing = true;
+        public bool OnFire => _burning;
+        public bool Crying => _crying;
 
         public static Avatar Create(Transform parent, float size, int color, int face, string name = "Avatar")
         {
@@ -42,64 +63,288 @@ namespace TriviaSlop
             return a;
         }
 
+        // ------------------------------------------------------------------ build
+
+        float InkW => Mathf.Max(2f, Head * 0.045f);
+
         void Build(float size)
         {
             Size = size;
+            float D = Head;
             _root = (RectTransform)transform;
             _phase = Random.value * 10f;
             _nextBlink = Time.unscaledTime + Random.Range(1f, 4f);
 
-            // the body pivots at its feet so breathing squashes from the ground up
+            var shadow = UIKit.Img(_root, UIKit.Soft, Palette.Ink.A(0.4f), "GroundShadow");
+            shadow.rectTransform.anchorMin = shadow.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            shadow.rectTransform.sizeDelta = new Vector2(size * 0.95f, size * 0.2f);
+            shadow.rectTransform.anchoredPosition = new Vector2(0, size * 0.03f);
+
+            // the rig hops as one piece; it pivots at the feet
             _body = UIKit.Rect("Body", _root);
             _body.anchorMin = _body.anchorMax = new Vector2(0.5f, 0f);
             _body.pivot = new Vector2(0.5f, 0f);
             _body.sizeDelta = new Vector2(size, size);
-            _body.anchoredPosition = Vector2.zero;
 
-            var shadow = UIKit.Img(_root, UIKit.Soft, Palette.Ink.A(0.5f), "GroundShadow");
-            shadow.rectTransform.anchorMin = shadow.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            shadow.rectTransform.sizeDelta = new Vector2(size * 0.9f, size * 0.22f);
-            shadow.rectTransform.anchoredPosition = new Vector2(0, size * 0.02f);
-            shadow.transform.SetAsFirstSibling();
+            // feet (planted; drawn behind the head)
+            _footL = Limb(_body, "FootL", new Vector2(-D * 0.2f, size * 0.105f), D * 0.26f, out _);
+            _footR = Limb(_body, "FootR", new Vector2(D * 0.2f, size * 0.105f), D * 0.26f, out _);
 
-            _topper = UIKit.Rect("Topper", _body);
+            // torso = head container; breathing squashes it from its bottom over the feet
+            _torso = UIKit.Rect("Torso", _body);
+            _torso.anchorMin = _torso.anchorMax = new Vector2(0.5f, 0f);
+            _torso.pivot = new Vector2(0.5f, 0f);
+            _torso.sizeDelta = new Vector2(D, D);
+            _torso.anchoredPosition = new Vector2(0, size * 0.56f - D * 0.5f);
+
+            _armL = MakeArm(-1, out _armImgL, out _handL);
+            _armR = MakeArm(1, out _armImgR, out _handR);
+
+            _topper = UIKit.Rect("Topper", _torso);
             _topperImg = _topper.gameObject.AddComponent<Image>();
             _topperImg.raycastTarget = false;
 
-            var outline = UIKit.Img(_body, UIKit.Circle, Palette.Ink, "Outline");
-            outline.rectTransform.Stretch();
-            _bodyImg = UIKit.Img(_body, UIKit.Circle, Palette.White, "Fill");
-            _bodyImg.rectTransform.Stretch(size * 0.05f, size * 0.05f, size * 0.05f, size * 0.05f);
-            var shine = UIKit.Img(_bodyImg.transform, UIKit.Soft, Palette.White.A(0.35f), "Shine");
-            shine.rectTransform.Place(0.32f, 0.72f, Vector2.zero, new Vector2(size * 0.35f, size * 0.25f));
+            var outline = UIKit.Img(_torso, UIKit.Circle, Palette.Ink, "Outline");
+            outline.rectTransform.Stretch(-InkW, -InkW, -InkW, -InkW);
+            _fill = UIKit.Img(_torso, UIKit.Circle, Palette.White, "Fill");
+            _fill.rectTransform.Stretch();
+            _shade = UIKit.Img(_torso, UIKit.ShadeMoon, Palette.White, "Shade");
+            _shade.rectTransform.Stretch();
+            var gloss = UIKit.Img(_torso, UIKit.Arc, Palette.White.A(0.75f), "Gloss");
+            // sized so the arc's curvature follows the rim (arc radius = 0.81 x width), rotated toward top-left
+            gloss.rectTransform.Place(0.5f, 0.5f, new Vector2(-D * 0.225f, D * 0.268f), new Vector2(D * 0.54f, D * 0.34f));
+            gloss.rectTransform.localRotation = Quaternion.Euler(0, 0, 40f);
+            var dot = UIKit.Img(_torso, UIKit.Circle, Palette.White.A(0.75f), "GlossDot");
+            dot.rectTransform.Place(0.5f, 0.5f, new Vector2(-D * 0.37f, D * 0.05f), new Vector2(D * 0.055f, D * 0.055f));
 
-            float eye = size * 0.24f;
-            _eyeL = MakeEye("EyeL", new Vector2(-size * 0.17f, size * 0.08f), eye, out _pupilL);
-            _eyeR = MakeEye("EyeR", new Vector2(size * 0.17f, size * 0.08f), eye, out _pupilR);
+            _faceRoot = UIKit.Rect("Face", _torso).Stretch();
 
-            _mouth = UIKit.Rect("Mouth", _bodyImg.transform);
+            float eye = D * 0.3f;
+            _eyeL = MakeEye("EyeL", new Vector2(-D * 0.165f, D * 0.08f), eye, out _pupilL);
+            _eyeR = MakeEye("EyeR", new Vector2(D * 0.165f, D * 0.08f), eye, out _pupilR);
+            _happyL = MakeArcPiece("HappyEyeL", new Vector2(-D * 0.165f, D * 0.04f), new Vector2(D * 0.24f, D * 0.15f));
+            _happyR = MakeArcPiece("HappyEyeR", new Vector2(D * 0.165f, D * 0.04f), new Vector2(D * 0.24f, D * 0.15f));
+            _browL = MakeArcPiece("BrowL", new Vector2(-D * 0.17f, D * 0.3f), new Vector2(D * 0.2f, D * 0.125f));
+            _browR = MakeArcPiece("BrowR", new Vector2(D * 0.17f, D * 0.3f), new Vector2(D * 0.2f, D * 0.125f));
+
+            // open mouth: a D shape that masks a pink tongue
+            _mouth = UIKit.Rect("Mouth", _faceRoot);
             _mouth.anchorMin = _mouth.anchorMax = new Vector2(0.5f, 0.5f);
-            _mouth.anchoredPosition = new Vector2(0, -size * 0.17f);
+            _mouth.anchoredPosition = new Vector2(0, -D * 0.17f);
             _mouthImg = _mouth.gameObject.AddComponent<Image>();
             _mouthImg.color = Palette.Ink;
             _mouthImg.raycastTarget = false;
-
-            _browL = MakeBrow("BrowL", new Vector2(-size * 0.17f, size * 0.27f), 20f);
-            _browR = MakeBrow("BrowR", new Vector2(size * 0.17f, size * 0.27f), -20f);
+            _mouth.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            var tongue = UIKit.Img(_mouth, UIKit.Circle, Palette.Bubblegum.Lighten(0.12f), "Tongue");
+            _tongue = tongue.rectTransform;
+            _tongue.anchorMin = _tongue.anchorMax = new Vector2(0.5f, 0f);
+            _tongue.pivot = new Vector2(0.5f, 0.5f);
         }
 
-        RectTransform MakeBrow(string name, Vector2 pos, float angle)
+        /// <summary>Hand or foot: an ink-outlined ball with a little gloss.</summary>
+        Image Limb(Transform parent, string name, Vector2 pos, float d, out RectTransform rt)
         {
-            var img = UIKit.Img(_bodyImg.transform, UIKit.Rounded, Palette.Ink, name);
-            img.type = Image.Type.Simple;
+            rt = UIKit.Rect(name, parent);
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.sizeDelta = new Vector2(d, d);
+            rt.anchoredPosition = pos;
+            var o = UIKit.Img(rt, UIKit.Circle, Palette.Ink, "Outline");
+            o.rectTransform.Stretch(-InkW, -InkW, -InkW, -InkW);
+            var f = UIKit.Img(rt, UIKit.Circle, Palette.White, "Fill");
+            f.rectTransform.Stretch();
+            var g = UIKit.Img(f.transform, UIKit.Circle, Palette.White.A(0.55f), "Gloss");
+            g.rectTransform.Place(0.33f, 0.68f, Vector2.zero, new Vector2(d * 0.28f, d * 0.2f));
+            return f;
+        }
+
+        Arm MakeArm(int side, out Image armImg, out Image hand)
+        {
+            float D = Head;
+            var pivot = UIKit.Rect(side < 0 ? "ArmL" : "ArmR", _torso);
+            pivot.anchorMin = pivot.anchorMax = new Vector2(0.5f, 0.5f);
+            pivot.anchoredPosition = new Vector2(side * D * 0.3f, -D * 0.06f);
+            pivot.sizeDelta = Vector2.zero;
+            // stubby arm along local -Y, hand at the end
+            float len = D * 0.42f, w = D * 0.13f;
+            var armOutline = UIKit.Img(pivot, UIKit.Rounded, Palette.Ink, "ArmOutline");
+            armOutline.type = Image.Type.Simple;
+            armOutline.rectTransform.pivot = new Vector2(0.5f, 1f);
+            armOutline.rectTransform.sizeDelta = new Vector2(w + InkW * 2, len);
+            armImg = UIKit.Img(pivot, UIKit.Rounded, Palette.White, "Arm");
+            armImg.type = Image.Type.Simple;
+            armImg.rectTransform.pivot = new Vector2(0.5f, 1f);
+            armImg.rectTransform.sizeDelta = new Vector2(w, len - InkW);
+            hand = Limb(pivot, "Hand", Vector2.zero, D * 0.25f, out var handRt);
+            handRt.anchorMin = handRt.anchorMax = new Vector2(0.5f, 0.5f);
+            handRt.anchoredPosition = new Vector2(0, -len);
+            return new Arm { pivot = pivot, side = side, angle = 55f, phase = Random.value * 6f };
+        }
+
+        RectTransform MakeEye(string name, Vector2 pos, float d, out RectTransform pupil)
+        {
+            var rt = UIKit.Rect(name, _faceRoot);
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(d * 0.88f, d);
+            var ink = UIKit.Img(rt, UIKit.Circle, Palette.Ink, "Outline");
+            ink.rectTransform.Stretch(-InkW * 0.6f, -InkW * 0.6f, -InkW * 0.6f, -InkW * 0.6f);
+            var white = UIKit.Img(rt, UIKit.Circle, Palette.White, "White");
+            white.rectTransform.Stretch();
+            var p = UIKit.Img(rt, UIKit.Circle, Palette.Ink, "Pupil");
+            pupil = p.rectTransform;
+            pupil.anchorMin = pupil.anchorMax = new Vector2(0.5f, 0.5f);
+            pupil.sizeDelta = new Vector2(d * 0.56f, d * 0.6f);
+            var glint = UIKit.Img(pupil, UIKit.Circle, Palette.White, "Glint");
+            glint.rectTransform.Place(0.62f, 0.7f, Vector2.zero, new Vector2(d * 0.2f, d * 0.2f));
+            return rt;
+        }
+
+        RectTransform MakeArcPiece(string name, Vector2 pos, Vector2 size)
+        {
+            var img = UIKit.Img(_faceRoot, UIKit.Arc, Palette.Ink, name);
             var rt = img.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(Size * 0.2f, Size * 0.05f);
-            rt.localRotation = Quaternion.Euler(0, 0, angle);
-            rt.gameObject.SetActive(false);
+            rt.sizeDelta = size;
             return rt;
         }
+
+        // ------------------------------------------------------------------ look
+
+        public void Set(int color, int face)
+        {
+            _color = Palette.PlayerColor(color);
+            foreach (var img in new[] { _fill, _handL, _handR, _footL, _footR, _armImgL, _armImgR }) img.color = _color;
+            _shade.color = _color.Shade(0.14f);
+            _faceIdx = ((face % FaceCount) + FaceCount) % FaceCount;
+            ApplyFace();
+        }
+
+        /// <summary>Face variants: eye size and a topper (antenna bobble, tuft, bow or none).</summary>
+        void ApplyFace()
+        {
+            float D = Head;
+            _eyeScale = (_faceIdx % 3) switch { 0 => 1f, 1 => 1.12f, _ => 0.88f };
+            _eyeL.localScale = _eyeR.localScale = new Vector3(_eyeScale, _eyeScale * _eyeOpen, 1);
+
+            _topper.anchorMin = _topper.anchorMax = new Vector2(0.5f, 1f);
+            _topper.localRotation = Quaternion.identity;
+            _topperImg.type = Image.Type.Simple;
+            switch (_faceIdx % 4)
+            {
+                case 0: // antenna bobble
+                    _topperImg.sprite = UIKit.Circle;
+                    _topper.sizeDelta = new Vector2(D * 0.2f, D * 0.2f);
+                    _topper.anchoredPosition = new Vector2(0, D * 0.06f);
+                    _topperImg.color = Palette.Lemon;
+                    break;
+                case 1: // tuft
+                    _topperImg.sprite = UIKit.Rounded;
+                    _topperImg.type = Image.Type.Sliced;
+                    _topper.sizeDelta = new Vector2(D * 0.12f, D * 0.3f);
+                    _topper.anchoredPosition = new Vector2(D * 0.04f, D * 0.06f);
+                    _topper.localRotation = Quaternion.Euler(0, 0, -18f);
+                    _topperImg.color = Palette.Ink;
+                    break;
+                case 2: // bow
+                    _topperImg.sprite = UIKit.Rounded;
+                    _topperImg.type = Image.Type.Sliced;
+                    _topper.sizeDelta = new Vector2(D * 0.4f, D * 0.15f);
+                    _topper.anchoredPosition = new Vector2(D * 0.2f, -D * 0.04f);
+                    _topper.localRotation = Quaternion.Euler(0, 0, 22f);
+                    _topperImg.color = Palette.Bubblegum.Lighten(0.2f);
+                    break;
+            }
+            UpdateTopper();
+            SetMood(_mood);
+        }
+
+        void UpdateTopper()
+        {
+            _topper.gameObject.SetActive(_faceIdx % 4 != 3 && !_crowned);
+            _topper.SetSiblingIndex(_fire ? 1 : 0);
+        }
+
+        public void SetMood(Mood m)
+        {
+            _mood = m;
+            float D = Head;
+            // streak moods win over the neutral face
+            if (m == Mood.Idle && _crying) m = Mood.Sad;
+            else if (m == Mood.Idle && _burning) m = Mood.Happy;
+
+            bool happyEyes = m == Mood.Happy && !_crying;
+            _eyeL.gameObject.SetActive(!happyEyes);
+            _eyeR.gameObject.SetActive(!happyEyes);
+            _happyL.gameObject.SetActive(happyEyes);
+            _happyR.gameObject.SetActive(happyEyes);
+
+            _mouthImg.type = Image.Type.Simple;
+            _mouth.localRotation = Quaternion.identity;
+            _tongue.gameObject.SetActive(true);
+            switch (m)
+            {
+                case Mood.Happy: // big open grin
+                    _mouthImg.sprite = UIKit.Semi;
+                    _mouth.sizeDelta = new Vector2(D * 0.4f, D * 0.24f);
+                    break;
+                case Mood.Sad: // flipped D = frown, no tongue
+                    _mouthImg.sprite = UIKit.Semi;
+                    _mouth.sizeDelta = new Vector2(D * 0.26f, D * 0.11f);
+                    _mouth.localRotation = Quaternion.Euler(0, 0, 180f);
+                    _tongue.gameObject.SetActive(false);
+                    break;
+                case Mood.Shocked: // little O
+                    _mouthImg.sprite = UIKit.Circle;
+                    _mouth.sizeDelta = new Vector2(D * 0.16f, D * 0.21f);
+                    break;
+                case Mood.Thinking: // flat, slightly crooked
+                    _mouthImg.sprite = UIKit.Rounded;
+                    _mouthImg.type = Image.Type.Sliced;
+                    _mouth.sizeDelta = new Vector2(D * 0.18f, D * 0.055f);
+                    _mouth.localRotation = Quaternion.Euler(0, 0, -8f);
+                    _tongue.gameObject.SetActive(false);
+                    break;
+                default: // the model's open smile
+                    _mouthImg.sprite = UIKit.Semi;
+                    _mouth.sizeDelta = new Vector2(D * 0.32f, D * 0.18f);
+                    break;
+            }
+            var ms = _mouth.sizeDelta;
+            _tongue.sizeDelta = new Vector2(ms.x * 0.72f, ms.x * 0.6f);
+            _tongue.anchoredPosition = new Vector2(0, ms.y * 0.12f);
+
+            // brows: arched normally, tilted up in the middle when sad, raised when shocked
+            float browY = D * (m == Mood.Shocked ? 0.36f : m == Mood.Happy ? 0.33f : 0.3f);
+            float tilt = m == Mood.Sad || _crying ? 24f : 0f;
+            _browL.anchoredPosition = new Vector2(-D * 0.17f, browY);
+            _browR.anchoredPosition = new Vector2(D * 0.17f, m == Mood.Thinking ? browY + D * 0.04f : browY);
+            _browL.localRotation = Quaternion.Euler(0, 0, -tilt);
+            _browR.localRotation = Quaternion.Euler(0, 0, tilt);
+        }
+
+        // ------------------------------------------------------------------ crown, wave, streaks
+
+        /// <summary>Puts the jeweled crown on (or takes it off) the character's head.</summary>
+        public void SetCrown(bool on, float delay = 0f)
+        {
+            if (on && !_crown)
+            {
+                float D = Head;
+                _crown = Widgets.Crown(_torso, D * 0.62f);
+                _crown.anchorMin = _crown.anchorMax = new Vector2(0.5f, 1f);
+                _crown.anchoredPosition = new Vector2(D * 0.06f, D * 0.08f);
+                _crown.localRotation = Quaternion.Euler(0, 0, -12f);
+                _crown.localScale = Vector3.zero;
+                Fx.ScaleTo(_crown, 1f, 0.55f, Ease.OutElastic, delay);
+            }
+            if (_crown) _crown.gameObject.SetActive(on);
+            _crowned = on;
+            UpdateTopper();
+        }
+
+        /// <summary>Waves one hand continuously: -1 left, +1 right, 0 stop.</summary>
+        public void Wave(int side) => _waveSide = side;
 
         /// <summary>
         /// Shows streak effects: on fire at FireAt+ correct answers in a row, crying at CryAt+ misses.
@@ -109,140 +354,55 @@ namespace TriviaSlop
             bool burn = streak >= FireAt, cry = misses >= CryAt;
             if (burn || _fire)
             {
-                if (!_fire) _fire = AvatarFire.Create(_body, Size);
+                if (!_fire)
+                {
+                    _fire = AvatarFire.Create(_torso, Head);
+                    UpdateTopper();
+                }
                 _fire.Set(burn, streak);
             }
             if (cry || _tears)
             {
-                if (!_tears) _tears = AvatarTears.Create((RectTransform)_bodyImg.transform, Size, _eyeL.anchoredPosition, _eyeR.anchoredPosition);
+                if (!_tears) _tears = AvatarTears.Create(_faceRoot, Head, _eyeL.anchoredPosition, _eyeR.anchoredPosition);
                 _tears.Set(cry);
             }
             bool changed = burn != _burning || cry != _crying;
             if (burn && !_burning) Fx.Pop(_body, 1.15f, 0.3f);
             _burning = burn;
             _crying = cry;
-            _browL.gameObject.SetActive(cry);
-            _browR.gameObject.SetActive(cry);
-            _eyeOpen = cry ? 0.6f : 1f;
+            _eyeOpen = cry ? 0.62f : 1f;
             if (changed) SetMood(_mood);
-        }
-
-        public bool OnFire => _burning;
-        public bool Crying => _crying;
-
-        RectTransform MakeEye(string name, Vector2 pos, float d, out RectTransform pupil)
-        {
-            var white = UIKit.Img(_bodyImg.transform, UIKit.Circle, Palette.Cream, name);
-            var rt = white.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(d, d);
-            var p = UIKit.Img(rt, UIKit.Circle, Palette.Ink, "Pupil");
-            pupil = p.rectTransform;
-            pupil.anchorMin = pupil.anchorMax = new Vector2(0.5f, 0.5f);
-            pupil.sizeDelta = new Vector2(d * 0.5f, d * 0.5f);
-            var glint = UIKit.Img(pupil, UIKit.Circle, Palette.Cream, "Glint");
-            glint.rectTransform.Place(0.68f, 0.68f, Vector2.zero, new Vector2(d * 0.16f, d * 0.16f));
-            return rt;
-        }
-
-        public void Set(int color, int face)
-        {
-            _bodyImg.color = Palette.PlayerColor(color);
-            _face = ((face % FaceCount) + FaceCount) % FaceCount;
-            ApplyFace();
-        }
-
-        /// <summary>Face variants: eye size and topper shape.</summary>
-        void ApplyFace()
-        {
-            float s = Size;
-            float eyeScale = (_face % 3) switch { 0 => 1f, 1 => 1.25f, _ => 0.8f };
-            _eyeL.localScale = _eyeR.localScale = Vector3.one * eyeScale;
-
-            _topper.gameObject.SetActive(true);
-            _topper.anchorMin = _topper.anchorMax = new Vector2(0.5f, 1f);
-            _topper.localRotation = Quaternion.identity;
-            switch (_face % 4)
-            {
-                case 0: // antenna bobble
-                    _topperImg.sprite = UIKit.Circle;
-                    _topper.sizeDelta = new Vector2(s * 0.2f, s * 0.2f);
-                    _topper.anchoredPosition = new Vector2(0, s * 0.03f);
-                    _topperImg.color = Palette.Lemon;
-                    break;
-                case 1: // tuft
-                    _topperImg.sprite = UIKit.Rounded;
-                    _topperImg.type = Image.Type.Sliced;
-                    _topper.sizeDelta = new Vector2(s * 0.14f, s * 0.3f);
-                    _topper.anchoredPosition = new Vector2(s * 0.05f, s * 0.04f);
-                    _topper.localRotation = Quaternion.Euler(0, 0, -18f);
-                    _topperImg.color = Palette.Ink;
-                    break;
-                case 2: // bow
-                    _topperImg.sprite = UIKit.Rounded;
-                    _topperImg.type = Image.Type.Sliced;
-                    _topper.sizeDelta = new Vector2(s * 0.42f, s * 0.16f);
-                    _topper.anchoredPosition = new Vector2(s * 0.18f, -s * 0.06f);
-                    _topper.localRotation = Quaternion.Euler(0, 0, 20f);
-                    _topperImg.color = Palette.Bubblegum.Lighten(0.2f);
-                    break;
-                default:
-                    _topper.gameObject.SetActive(false);
-                    break;
-            }
-            _topper.SetAsFirstSibling();
-            SetMood(_mood);
-        }
-
-        public void SetMood(Mood m)
-        {
-            _mood = m;
-            float s = Size;
-            // streak moods win over the neutral face
-            if (m == Mood.Idle && _crying) m = Mood.Sad;
-            else if (m == Mood.Idle && _burning) m = Mood.Happy;
-            switch (m)
-            {
-                case Mood.Happy: // big open grin
-                    _mouthImg.sprite = UIKit.Semi;
-                    _mouthImg.type = Image.Type.Simple;
-                    _mouth.sizeDelta = new Vector2(s * 0.36f, s * 0.18f);
-                    _mouth.localRotation = Quaternion.identity;
-                    break;
-                case Mood.Sad: // flipped semicircle = frown
-                    _mouthImg.sprite = UIKit.Semi;
-                    _mouthImg.type = Image.Type.Simple;
-                    _mouth.sizeDelta = new Vector2(s * 0.24f, s * 0.1f);
-                    _mouth.localRotation = Quaternion.Euler(0, 0, 180f);
-                    break;
-                case Mood.Shocked:
-                    _mouthImg.sprite = UIKit.Circle;
-                    _mouthImg.type = Image.Type.Simple;
-                    _mouth.sizeDelta = new Vector2(s * 0.14f, s * 0.18f);
-                    _mouth.localRotation = Quaternion.identity;
-                    break;
-                case Mood.Thinking:
-                    _mouthImg.sprite = UIKit.Rounded;
-                    _mouthImg.type = Image.Type.Sliced;
-                    _mouth.sizeDelta = new Vector2(s * 0.16f, s * 0.05f);
-                    _mouth.localRotation = Quaternion.Euler(0, 0, -8f);
-                    break;
-                default: // small smile
-                    _mouthImg.sprite = UIKit.Semi;
-                    _mouthImg.type = Image.Type.Simple;
-                    _mouth.sizeDelta = new Vector2(s * 0.22f, s * 0.1f);
-                    _mouth.localRotation = Quaternion.identity;
-                    break;
-            }
         }
 
         public void Bounce() => Fx.Hop(_body, Size * 0.35f, 0.4f);
 
+        // ------------------------------------------------------------------ animate
+
+        float ArmTarget(Arm a, float t)
+        {
+            var m = _mood;
+            if (m == Mood.Idle && _burning) m = Mood.Happy;
+            if (_waveSide != 0)
+                return Mathf.Approximately(a.side, _waveSide)
+                    ? 140f + Mathf.Sin(t * 9f + a.phase) * 22f          // waving hello
+                    : 52f + Mathf.Sin(t * 1.6f + a.phase) * 6f;          // other hand relaxed
+            if (_crying) return 22f + Mathf.Sin(t * 14f) * 4f;     // droopy, trembling
+            return m switch
+            {
+                Mood.Happy => 150f + Mathf.Sin(t * 7f + a.side) * 12f, // cheering
+                Mood.Shocked => 125f,
+                Mood.Sad => 18f,
+                Mood.Thinking => a.side > 0 ? 100f : 40f,
+                _ => 52f + Mathf.Sin(t * 1.6f + a.phase) * 6f,           // relaxed sway, like the model
+            };
+        }
+
         void Update()
         {
-            float t = Time.unscaledTime;
-            if (Breathing)
+            float t = Time.unscaledTime, dt = Time.unscaledDeltaTime;
+
+            // breathing: the head squashes over planted feet
+            if (Breathing && !Fx.IsBusy(_torso))
             {
                 float b = Mathf.Sin((t + _phase) * Mathf.PI); // ~2 s period
                 if (_crying)
@@ -251,50 +411,49 @@ namespace TriviaSlop
                     float c = Mathf.Repeat(t + _phase, 1.3f);
                     b = c < 0.36f ? Mathf.Abs(Mathf.Sin(c / 0.18f * Mathf.PI)) * 2.2f : 0f;
                 }
-                if (!Fx.IsBusy(_body)) _body.localScale = new Vector3(1f - b * 0.03f, 1f + b * 0.03f, 1f);
+                _torso.localScale = new Vector3(1f - b * 0.03f, 1f + b * 0.03f, 1f);
             }
 
-            // blink
+            UpdateArm(_armL, t, dt);
+            UpdateArm(_armR, t, dt);
+
+            // blink (open eyes only)
             if (_blinkT < 0 && t >= _nextBlink) _blinkT = 0;
+            float open = _eyeOpen;
             if (_blinkT >= 0)
             {
-                _blinkT += Time.unscaledDeltaTime;
+                _blinkT += dt;
                 float k = _blinkT / 0.14f;
-                float y = k < 0.5f ? 1f - k * 2f : (k - 0.5f) * 2f;
-                y = Mathf.Max(0.08f, Mathf.Clamp01(y)) * _eyeOpen;
-                _eyeL.localScale = new Vector3(_eyeL.localScale.x, _eyeL.localScale.x * y, 1);
-                _eyeR.localScale = new Vector3(_eyeR.localScale.x, _eyeR.localScale.x * y, 1);
+                open *= Mathf.Max(0.08f, Mathf.Clamp01(k < 0.5f ? 1f - k * 2f : (k - 0.5f) * 2f));
                 if (k >= 1f)
                 {
                     _blinkT = -1;
                     _nextBlink = t + Random.Range(2f, 5f);
-                    _eyeL.localScale = new Vector3(_eyeL.localScale.x, _eyeL.localScale.x * _eyeOpen, 1);
-                    _eyeR.localScale = new Vector3(_eyeR.localScale.x, _eyeR.localScale.x * _eyeOpen, 1);
                 }
             }
-            else
-            {
-                float want = _eyeL.localScale.x * _eyeOpen;
-                float y = Mathf.MoveTowards(_eyeL.localScale.y, want, Time.unscaledDeltaTime * 4f);
-                _eyeL.localScale = new Vector3(_eyeL.localScale.x, y, 1);
-                _eyeR.localScale = new Vector3(_eyeR.localScale.x, y, 1);
-            }
+            _eyeL.localScale = _eyeR.localScale = new Vector3(_eyeScale, _eyeScale * open, 1);
 
-            // look around
+            // look around (crying looks down)
             if (t >= _lookT)
             {
                 _lookT = t + Random.Range(1f, 3f);
                 _lookTarget = _crying ? new Vector2(Random.Range(-0.3f, 0.3f), -0.8f)
                     : _mood == Mood.Thinking ? new Vector2(0.6f, 0.7f) : Random.insideUnitCircle * 0.8f;
             }
-            _look = Vector2.Lerp(_look, _lookTarget, Time.unscaledDeltaTime * 8f);
-            var off = _look * (Size * 0.05f);
+            _look = Vector2.Lerp(_look, _lookTarget, dt * 8f);
+            var off = _look * (Head * 0.045f);
             _pupilL.anchoredPosition = off;
             _pupilR.anchoredPosition = off;
 
-            if (_topper.gameObject.activeSelf && _face % 4 == 0)
-                _topper.anchoredPosition = new Vector2(Mathf.Sin((t + _phase) * 3f) * Size * 0.03f, Size * 0.03f);
+            if (_topper.gameObject.activeSelf && _faceIdx % 4 == 0)
+                _topper.anchoredPosition = new Vector2(Mathf.Sin((t + _phase) * 3f) * Head * 0.03f, Head * 0.06f);
+        }
+
+        void UpdateArm(Arm a, float t, float dt)
+        {
+            a.angle = Mathf.Lerp(a.angle, ArmTarget(a, t), dt * 10f);
+            // angle is measured outward from straight down; mirrored for the left arm
+            a.pivot.localRotation = Quaternion.Euler(0, 0, a.side * a.angle);
         }
     }
 }
-

@@ -14,7 +14,7 @@ namespace TriviaSlop
             public UnityEngine.UI.Image fill;
             public TextMeshProUGUI name, waiting;
             public Avatar avatar;
-            public RectTransform crown, you;
+            public RectTransform you;
             public ulong id = ulong.MaxValue;
         }
 
@@ -66,12 +66,9 @@ namespace TriviaSlop
                 name.enableAutoSizing = true;
                 name.fontSizeMin = 20;
                 name.fontSizeMax = 38;
-                var crown = Widgets.Crown(fill.transform, 64);
-                crown.Place(0f, 1f, new Vector2(52, -36), new Vector2(64, 46));
-                crown.localRotation = Quaternion.Euler(0, 0, 14);
                 Widgets.Pill(fill.transform, "YOU", Palette.Tangerine, Palette.Cream, 24, out var you);
                 you.Place(1f, 1f, new Vector2(-56, -34), new Vector2(86, 44));
-                _slots.Add(new Slot { root = rt, fill = fill, name = name, waiting = waiting, avatar = av, crown = crown, you = you });
+                _slots.Add(new Slot { root = rt, fill = fill, name = name, waiting = waiting, avatar = av, you = you });
             }
 
             // host controls
@@ -144,7 +141,7 @@ namespace TriviaSlop
                 slot.avatar.gameObject.SetActive(filled);
                 slot.name.gameObject.SetActive(filled);
                 slot.waiting.gameObject.SetActive(!filled);
-                slot.crown.gameObject.SetActive(filled && p.isHost);
+                slot.avatar.SetCrown(filled && p.isHost); // the host wears the crown
                 slot.you.gameObject.SetActive(filled && p.id == Net.I.LocalId);
                 slot.fill.color = filled ? Palette.Cream : Palette.InkSoft;
                 if (filled)

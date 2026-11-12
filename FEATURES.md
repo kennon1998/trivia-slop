@@ -23,11 +23,17 @@ Every screen change uses a 0.3-second fade. All motion runs on unscaled time, so
 
 ## 2. Screens
 
-### 2.1 Title screen (`UI/Screens/TitleScreen.cs`)
-- **Animated logo:** "TRIVIA SLOP!" is built letter by letter. Each letter drops in with a staggered, bouncy pop, then the whole word waves continuously (rotation plus squash and stretch).
+### 2.1 Title screen / main menu (`UI/Screens/TitleScreen.cs`)
+The menu is built to match the mockup in `Design/reference/main-menu-mockup.png`, and all of it moves.
+- **Sky backdrop:** flat turquoise with huge lighter rounded shapes breathing in the corners, plus colored dots (yellow and lavender top-left, coral and yellow top-right) that drift and bob. It cross-fades to the purple game stage when you leave the menu.
+- **Logo:** "TriviaSlop" in cream Fredoka Bold with a thick navy outline and a deep-teal drop shadow. Each letter drops in one after another, then the word waves continuously (bob, tilt, squash and stretch).
+- **Burst dashes:** three colored dashes (coral, lemon, lavender) fan out on each side of the logo and keep popping outward.
 - **Tagline:** "party trivia for up to 8 friends".
-- **Menu:** **HOST GAME**, **JOIN GAME**, **SETTINGS** and **QUIT**, all as juicy buttons (see §6.2).
-- **The crowd:** eight blob characters along the bottom, one per player color and look. They hop at random, and clicking one makes it jump, squeak and look shocked.
+- **Menu:** **HOST GAME** (coral), **JOIN GAME** (lemon), **SETTINGS** and **QUIT** (cream), all juicy buttons (see §6.2).
+- **Characters, as in the mockup:**
+  - Bottom-left: a big yellow character waving its right hand, with yellow excitement lines popping over its head, and a little pink buddy.
+  - Bottom-right: a big coral character with happy squinty eyes waving its left hand, with coral excitement lines, and a little lavender buddy.
+  - They all breathe, blink, look around and hop at random. Click one to poke it: it jumps, squeaks and looks shocked.
 - **Credits line:** attribution for the question source and license, plus a live count of loaded questions.
 
 ### 2.2 Profile screen (`UI/Screens/ProfileScreen.cs`)
@@ -176,7 +182,10 @@ wrong / no answer = 0
 
 ### 6.1 Art bible (`Core/Palette.cs`)
 - **Style:** a candy-pop TV game show. Chunky rounded cards with thick ink outlines and drop shadows bounce on a deep grape stage.
-- **Palette:** grape stage `#24104F`, violet glow `#5B2A9E`, cream cards `#FFF6E9`, ink `#1A0B33`, answer colors bubblegum `#FF4F7B` / sky `#2EC4F1` / lemon `#FFC933` / mint `#2EE59D`, and tangerine accent `#FF8A1F`, plus 8 player colors.
+- **Palette:** grape stage `#24104F`, violet glow `#5B2A9E`, cream cards `#FFF6E9`, navy ink `#15213B`, answer colors bubblegum `#FF4F7B` / sky `#2EC4F1` / lemon `#FFC933` / mint `#2EE59D`, and tangerine accent `#FF8A1F`.
+- **Menu sky:** turquoise `#22D3E6`, light turquoise `#4FE0EE` and deep teal `#12A9BE`.
+- **Player colors:** coral, tangerine, lemon, mint, sky, cobalt, lavender and pink.
+- **Art references:** `Design/reference/` holds the main-menu mockup and the character model the game is built from.
 - **Every** color in the game comes from this one file.
 
 ### 6.2 Juice and animation (`Core/Fx.cs`, `Core/Ease.cs`)
@@ -187,20 +196,38 @@ wrong / no answer = 0
 - **Backdrop** (`UI/Backdrop.cs`): a vertical gradient, slowly scrolling diagonal stripes, a breathing spotlight and seven drifting glow blobs in parallax layers. It tints toward the correct answer's color and pulses on reveals.
 
 ### 6.3 Characters (`UI/Avatar.cs`)
-- A round blob with an ink outline, a glossy highlight and a soft ground shadow.
-- **Always alive:** it breathes (squash and stretch from the feet up), blinks every 2–5 s and looks around.
-- **Moods:** idle (smile), happy (big grin), sad (frown), thinking (flat line, eyes up and to the side) and shocked (open mouth).
-- **Eight looks:** three eye sizes combined with a bobbling antenna, a tuft, a bow or no topper.
-- Streak effects as described in §3.
+Built to match `Design/reference/character-model.png`, entirely from procedural sprites, so every player color and expression works:
+- **Body:** a round ball with a thick navy outline, a warmer shaded crescent on its underside, and a white gloss arc plus a dot hugging the top-left rim.
+- **Face:** arched brows, big outlined eyes with large pupils and a white glint, and an open D-shaped smile with a pink tongue (the mouth masks the tongue).
+- **Limbs:** stubby arms ending in ball hands, and two round feet, all with outlines and their own little gloss.
+- **Always alive:**
+  - It breathes: the head squashes and stretches over planted feet.
+  - It blinks every 2–5 s, and its pupils look around.
+  - Its arms sway gently at its sides.
+  - Hops squash on take-off and landing.
+- **Moods change the face and the arms:**
 
-### 6.4 Crown (`UI/Twinkle.cs`, `UIKit.MakeCrown`)
+  | Mood | Eyes / brows | Mouth | Arms |
+  |---|---|---|---|
+  | Idle | open, arched brows | open smile + tongue | relaxed, swaying |
+  | Happy | squinty ^ ^ eyes, raised brows | big open grin | both up, cheering |
+  | Sad | open, brows tilted up in the middle | frown | hanging down |
+  | Thinking | eyes glance up-right, one brow raised | flat, crooked | one hand raised |
+  | Shocked | open, brows high | little "O" | thrown up |
+
+- **Waving:** the title characters wave one hand while the other relaxes.
+- **Eight looks:** three eye sizes combined with a bobbling antenna, a tuft, a bow or no topper.
+- **Streak effects** (§3) are fitted to the new body. Flames burn from the top of the head behind the arms. When crying, tears fall from the new eyes and the arms droop and tremble.
+
+### 6.4 Crown (`UI/Twinkle.cs`, `UIKit.MakeCrown`, `Avatar.SetCrown`)
 - A procedurally drawn gold crown: three spikes topped with shiny balls, a tangerine band set with bubblegum, sky and mint jewels, a gradient body with edge shine, a chunky ink outline and a drop shadow.
 - Four-point sparkles twinkle around it.
-- It appears on the host in the lobby, the leader on the scoreboard and the winner on the podium.
+- The crown sits **on the character's head**, tilted, and moves with every breath, hop and cheer. It pops on with an elastic bounce, and the topper hides while it's worn.
+- It's worn by the host in the lobby, the leader on the scoreboard and the winner on the podium (who is crowned right after landing).
 
 ### 6.5 Typography
 - **Lilita One** for titles, buttons and numbers, with a thick ink outline and drop shadow on headline text.
-- **Fredoka** for questions, answers and names.
+- **Fredoka** for questions, answers and names, and **Fredoka Bold** for the TriviaSlop logo.
 - Both are SIL Open Font License (license files are in `Assets/Fonts`).
 
 ---

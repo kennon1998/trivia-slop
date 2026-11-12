@@ -17,7 +17,7 @@ namespace TriviaSlop
         {
             public RectTransform root;
             public TextMeshProUGUI rank, name, score, gained;
-            public RectTransform bar, gainedRt, crown, streakRt;
+            public RectTransform bar, gainedRt, streakRt;
             public TextMeshProUGUI streak;
             public Image barFill;
             public Avatar avatar;
@@ -87,16 +87,12 @@ namespace TriviaSlop
             var gained = Widgets.Pill(fill.transform, "+0", Palette.Mint, Palette.Ink, 30, out var gainedRt);
             gainedRt.Place(1f, 0.5f, new Vector2(-84, 0), new Vector2(140, 56));
 
-            var crown = Widgets.Crown(fill.transform, 54);
-            crown.Place(0f, 1f, new Vector2(150, 2), new Vector2(54, 38));
-            crown.localRotation = Quaternion.Euler(0, 0, -12);
-            crown.gameObject.SetActive(false);
 
             var streak = Widgets.FlameBadge(fill.transform, out var streakRt);
             streakRt.Place(0f, 0.5f, new Vector2(500, 0), new Vector2(86, 42));
             streakRt.gameObject.SetActive(false);
 
-            return new Row { root = rt, rank = rank, name = name, score = score, gained = gained, gainedRt = gainedRt, bar = bar.rectTransform, barFill = bar, avatar = av, crown = crown, streak = streak, streakRt = streakRt };
+            return new Row { root = rt, rank = rank, name = name, score = score, gained = gained, gainedRt = gainedRt, bar = bar.rectTransform, barFill = bar, avatar = av, streak = streak, streakRt = streakRt };
         }
 
         static float YFor(int index) => Top - index * RowH;
@@ -185,9 +181,7 @@ namespace TriviaSlop
             if (after.Count > 0 && after[0].score > 0)
             {
                 var lead = rows[after[0].id];
-                lead.crown.gameObject.SetActive(true);
-                lead.crown.localScale = Vector3.zero;
-                Fx.ScaleTo(lead.crown, 1f, 0.5f, Ease.OutElastic);
+                lead.avatar.SetCrown(true); // the leader is crowned on the head
                 lead.rank.color = Palette.Tangerine;
                 Sfx.Play(Sfx.Id.Join, 0.7f);
             }

@@ -24,7 +24,7 @@ namespace TriviaSlop
 
         // Cards & ink
         public static readonly Color Cream = H("#FFF6E9");      // question card, light text
-        public static readonly Color Ink = H("#1A0B33");        // outlines, shadows, dark text
+        public static readonly Color Ink = H("#15213B");        // navy ink: outlines, shadows, dark text
         public static readonly Color InkSoft = H("#3A2466");    // inactive panels, empty slots
         public static readonly Color Muted = H("#8A7BA8");      // wrong answers, disabled
 
@@ -33,6 +33,12 @@ namespace TriviaSlop
         public static readonly Color Sky = H("#2EC4F1");
         public static readonly Color Lemon = H("#FFC933");
         public static readonly Color Mint = H("#2EE59D");
+
+        // Sky theme (main menu)
+        public static readonly Color Turquoise = H("#22D3E6");     // sky base
+        public static readonly Color TurquoiseLight = H("#4FE0EE"); // big soft shapes
+        public static readonly Color TurquoiseDeep = H("#12A9BE");  // logo drop shadow, depth
+        public static readonly Color Coral = H("#FF6B5E");
 
         // Accent
         public static readonly Color Tangerine = H("#FF8A1F");  // titles, timer, highlights
@@ -45,14 +51,14 @@ namespace TriviaSlop
         /// <summary>One distinct color per player slot.</summary>
         public static readonly Color[] Players =
         {
-            H("#FF4F7B"), // bubblegum
+            H("#FF6B5E"), // coral
             H("#FF8A1F"), // tangerine
             H("#FFC933"), // lemon
             H("#2EE59D"), // mint
             H("#2EC4F1"), // sky
             H("#4F6BFF"), // cobalt
-            H("#B04DFF"), // grape
-            H("#FF5BD1"), // hot pink
+            H("#A97BFF"), // lavender
+            H("#FF7EB6"), // pink
         };
 
         public static Color PlayerColor(int i) => Players[((i % Players.Length) + Players.Length) % Players.Length];
@@ -64,5 +70,14 @@ namespace TriviaSlop
 
         public static Color Lighten(this Color c, float amount) =>
             Color.Lerp(c, Cream, amount);
+
+        /// <summary>Same hue, deeper: the shaded underside of a character.</summary>
+        public static Color Shade(this Color c, float amount = 0.16f)
+        {
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            var o = Color.HSVToRGB(Mathf.Repeat(h - 0.025f, 1f), Mathf.Clamp01(s + amount * 0.6f), Mathf.Clamp01(v - amount)); // a touch warmer, like the model
+            o.a = c.a;
+            return o;
+        }
     }
 }

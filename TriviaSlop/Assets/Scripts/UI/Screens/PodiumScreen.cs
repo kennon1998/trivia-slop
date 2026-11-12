@@ -131,13 +131,7 @@ namespace TriviaSlop
 
                 if (place == 0)
                 {
-                    var crown = Widgets.Crown(_stage, 90);
-                    _spawned.Add(crown.gameObject);
-                    crown.anchorMin = crown.anchorMax = new Vector2(0.5f, 0f);
-                    crown.anchoredPosition = new Vector2(xs[k] + 48, landY + avSize - 4);
-                    crown.localRotation = Quaternion.Euler(0, 0, -15);
-                    crown.localScale = Vector3.zero;
-                    Fx.ScaleTo(crown, 1f, 0.6f, Ease.OutElastic, 1.6f);
+                    av.SetCrown(true, 1.6f); // crowned once the winner lands
                 }
             }
 

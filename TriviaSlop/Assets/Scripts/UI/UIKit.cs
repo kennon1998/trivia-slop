@@ -19,11 +19,14 @@ namespace TriviaSlop
         public static Sprite Flame;     // teardrop pointing up (flame tongues, tears)
         public static Sprite CrownArt;  // gold crown with jewels and ink outline
         public static Sprite Star;      // four-point twinkle
+        public static Sprite Arc;       // thick round-capped arc (brows, happy eyes, gloss)
+        public static Sprite ShadeMoon; // bottom crescent for character shading
         public static Texture2D Stripes;
         public static Texture2D Gradient;
 
         public static TMP_FontAsset Display; // Lilita One — titles, buttons, numbers
         public static TMP_FontAsset Body;    // Fredoka — questions, names
+        public static TMP_FontAsset Logo;    // Fredoka Bold — the TriviaSlop logo
 
         static bool _ready;
 
@@ -43,12 +46,16 @@ namespace TriviaSlop
             Flame = MakeFlame(64, 96);
             CrownArt = MakeCrown(256, 190);
             Star = MakeStar(64);
+            Arc = MakeArc(128, 80);
+            ShadeMoon = MakeShadeMoon(128);
             Stripes = MakeStripes(64);
             Gradient = MakeGradient(4, 256);
             Display = Resources.Load<TMP_FontAsset>("Fonts/LilitaOne SDF");
             Body = Resources.Load<TMP_FontAsset>("Fonts/Fredoka SDF");
             if (!Display) Display = TMP_Settings.defaultFontAsset;
             if (!Body) Body = Display;
+            Logo = Resources.Load<TMP_FontAsset>("Fonts/FredokaBold SDF");
+            if (!Logo) Logo = Display;
         }
 
         // ---------------- procedural sprites ----------------
@@ -136,6 +143,53 @@ namespace TriviaSlop
             t.SetPixels32(px);
             t.Apply();
             return Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0f));
+        }
+
+        /// <summary>An upward arc (like ∩) with round caps, 128 x 80.</summary>
+        static Sprite MakeArc(int w, int h)
+        {
+            var t = NewTex(w, h);
+            var px = new Color32[w * h];
+            var c = new Vector2(w / 2f, -40f);
+            const float R = 104f, thick = 15f;
+            float a0 = 58f * Mathf.Deg2Rad, a1 = 122f * Mathf.Deg2Rad;
+            var e0 = c + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * R;
+            var e1 = c + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * R;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                var v = p - c;
+                float ang = Mathf.Atan2(v.y, v.x);
+                float d = ang >= a0 && ang <= a1
+                    ? Mathf.Abs(v.magnitude - R) - thick / 2f
+                    : Mathf.Min(Vector2.Distance(p, e0), Vector2.Distance(p, e1)) - thick / 2f;
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(Cov(d) * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+        }
+
+        /// <summary>Circle minus an upward-shifted circle: the shaded crescent on a sphere's underside.</summary>
+        static Sprite MakeShadeMoon(int size)
+        {
+            var t = NewTex(size, size);
+            var px = new Color32[size * size];
+            float r = size / 2f - 1;
+            var c = new Vector2(size / 2f, size / 2f);
+            var c2 = c + new Vector2(-size * 0.04f, size * 0.13f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                float inMain = Cov(Vector2.Distance(p, c) - r);
+                float outShift = Mathf.Clamp01((Vector2.Distance(p, c2) - r * 0.97f) / 6f);
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(inMain * outShift * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
         }
 
         static Sprite MakeStar(int size)

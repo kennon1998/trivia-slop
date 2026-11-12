@@ -29,6 +29,7 @@ namespace TriviaSlop.EditorTools
         {
             CreateFont("Assets/Fonts/LilitaOne-Regular.ttf", "LilitaOne SDF");
             CreateFont("Assets/Fonts/Fredoka.ttf", "Fredoka SDF");
+            CreateFont("Assets/Fonts/Fredoka-Bold.ttf", "FredokaBold SDF");
 
             PlayerSettings.companyName = "Kennon Lejeune";
             PlayerSettings.productName = "Trivia Slop";
