@@ -24,6 +24,7 @@ namespace TriviaSlop
         public event Action Changed;
 
         Question _question;
+        int _bonusRound = -1;
         float _phaseStart, _phaseEnd;
         Action _onPhaseEnd;
         readonly Dictionary<ulong, (int choice, float elapsed)> _answers = new();
@@ -174,6 +175,8 @@ namespace TriviaSlop
                 ResetRound(p);
             }
             State.round = 0;
+            // surprise double-points round somewhere in the middle (Range max is exclusive: rounds 3 to rounds-2)
+            _bonusRound = State.rounds >= 8 ? UnityEngine.Random.Range(3, State.rounds - 1) : -1;
             NextQuestion();
         }
 
@@ -187,6 +190,7 @@ namespace TriviaSlop
             }
             State.round = 0;
             State.prompt = State.category = State.difficulty = null;
+            State.doublePoints = false;
             State.choices = new string[0];
             State.correctIndex = -1;
             SetPhase(Phase.Lobby, 0, null);
@@ -214,7 +218,8 @@ namespace TriviaSlop
                 : Shuffle(new List<string>(_question.distractors) { _question.correct });
 
             State.category = _question.category;
-            State.difficulty = string.IsNullOrEmpty(_question.difficulty) ? "medium" : _question.difficulty;
+            State.difficulty = QuestionStats.DifficultyOf(_question);
+            State.doublePoints = State.round == State.rounds || State.round == _bonusRound;
             State.prompt = _question.prompt;
             State.choices = choices.ToArray();
             State.correctIndex = -1;
@@ -257,9 +262,15 @@ namespace TriviaSlop
         {
             int correctIndex = Array.IndexOf(State.choices, _question.correct);
             float mult = State.difficulty == "hard" ? 1.5f : State.difficulty == "medium" ? 1.25f : 1f;
+            if (State.doublePoints) mult *= 2f;
+            // comeback help: whoever is strictly last (not everyone tied) scores 1.5x
+            var live = State.players.Where(p => p.connected).ToList();
+            int low = live.Count > 0 ? live.Min(p => p.score) : 0;
+            bool spread = live.Count > 1 && live.Max(p => p.score) > low;
 
             foreach (var p in State.players)
             {
+                p.underdog = spread && p.connected && p.score == low;
                 p.prevScore = p.score;
                 bool has = _answers.TryGetValue(p.id, out var a);
                 p.choice = has ? a.choice : -1;
@@ -271,7 +282,7 @@ namespace TriviaSlop
                     p.missStreak = 0;
                     p.bestStreak = Mathf.Max(p.bestStreak, p.streak);
                     float speed = Mathf.Clamp01(1f - a.elapsed / QuestionTime);
-                    p.gained = Mathf.RoundToInt((500f + 500f * speed) * mult) + Mathf.Min(p.streak - 1, 5) * 50;
+                    p.gained = Mathf.RoundToInt((500f + 500f * speed) * mult * (p.underdog ? 1.5f : 1f)) + Mathf.Min(p.streak - 1, 5) * 50;
                 }
                 else
                 {
@@ -284,6 +295,10 @@ namespace TriviaSlop
                 p.score += p.gained;
             }
             State.correctIndex = correctIndex;
+            // no-shows count as misses. shortcut: DevBot guesses look like real players; delete question-stats.json after bot testing
+            var present = State.players.Where(p => p.connected).ToList();
+            QuestionStats.Record(_question.id, present.Count, present.Count(p => p.correct));
+            QuestionStats.Save();
             PlanBrawl();
 
             bool last = State.round >= State.rounds;

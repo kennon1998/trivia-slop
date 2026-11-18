@@ -92,9 +92,10 @@ namespace TriviaSlop
             _brawlToggle.GetComponent<RectTransform>().Place(0f, 1f, new Vector2(160, -196), new Vector2(262, 56));
 
             var catTitle = UIKit.Text(_hostPanel, "CATEGORIES", 32, Palette.Cream.A(0.8f));
-            catTitle.rectTransform.Place(0.5f, 1f, new Vector2(-40, -20), new Vector2(400, 44));
+            catTitle.rectTransform.Place(0.5f, 1f, new Vector2(-20, -20), new Vector2(400, 44));
             var chips = UIKit.Rect("Chips", _hostPanel);
-            chips.Place(0.5f, 1f, new Vector2(-40, -138), new Vector2(980, 180)); // top edge 48 px under the panel top
+            // top edge 48 px under the panel top; x leaves ~70 px after the rounds "+" and ~30 px before START
+            chips.Place(0.5f, 1f, new Vector2(-20, -138), new Vector2(980, 180));
             var names = new List<string> { "ALL" };
             names.AddRange(QuestionBank.Groups);
             for (int i = 0; i < names.Count; i++)

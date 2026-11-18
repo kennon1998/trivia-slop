@@ -143,7 +143,10 @@ namespace TriviaSlop
         void ApplyLook(bool juice)
         {
             _preview.Set(_profile.color, _profile.face);
-            _faceLabel.text = Hats.Names[((_profile.face % Hats.Count) + Hats.Count) % Hats.Count].ToUpperInvariant();
+            string locked = Career.LockReason(_profile.face);
+            _faceLabel.text = locked != null ? $"LOCKED: {locked}"
+                : Hats.Names[((_profile.face % Hats.Count) + Hats.Count) % Hats.Count].ToUpperInvariant();
+            _faceLabel.color = locked != null ? Palette.Lemon : Palette.Cream;
             for (int i = 0; i < _swatches.Count; i++)
             {
                 var rt = _swatches[i].GetComponent<RectTransform>();
@@ -171,6 +174,14 @@ namespace TriviaSlop
                 Sfx.Play(Sfx.Id.Wrong, 0.6f);
                 App.Toast("Pick a name first!");
                 _name.ActivateInputField();
+                return;
+            }
+            string locked = Career.LockReason(_profile.face);
+            if (locked != null)
+            {
+                Fx.Shake(_previewRt);
+                Sfx.Play(Sfx.Id.Wrong, 0.6f);
+                App.Toast($"That hat is locked ({locked.ToLowerInvariant()}). Pick another one!");
                 return;
             }
             string code = _code.text.Trim();

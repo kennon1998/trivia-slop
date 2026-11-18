@@ -29,7 +29,8 @@ namespace TriviaSlop
             UIKit.Outlined(_bannerText, 0.3f);
 
             _stage = UIKit.Rect("Stage", Root);
-            _stage.Place(0.5f, 0.5f, new Vector2(0, 110), new Vector2(1200, 600)); // blocks stand on y = -190
+            // anchored to the bottom like the chips below it, so wide screens can't slide them into the blocks
+            _stage.Place(0.5f, 0f, new Vector2(0, 580), new Vector2(1200, 600)); // blocks stand 280 up from the bottom
 
             _rest = UIKit.Rect("Rest", Root);
             _rest.Place(0.5f, 0f, new Vector2(0, 222), new Vector2(1700, 80));
@@ -69,6 +70,11 @@ namespace TriviaSlop
             bool iWon = winner != null && winner.id == Net.I.LocalId;
             _bannerText.text = winner == null ? "GAME OVER" : tie ? "IT'S A TIE!" : iWon ? "YOU WIN!" : $"{winner.name.ToUpperInvariant()} WINS!";
             _bannerText.fontSize = _bannerText.text.Length > 12 ? 120 : 170;
+
+            var meP = s.Find(Net.I.LocalId);
+            // solo games don't count as wins, or the unlocks would be free
+            var unlocked = meP == null ? new List<string>()
+                : Career.Record(ranked.Count > 1 && meP.score == winner.score && meP.score > 0, meP.bestStreak);
             _banner.localScale = Vector3.zero;
             _buttons.localScale = Vector3.zero;
 
@@ -165,6 +171,11 @@ namespace TriviaSlop
             yield return new WaitForSecondsRealtime(1.5f);
             Confetti.I.Rain(120);
             Fx.ScaleTo(_buttons, 1f, 0.4f, Ease.OutBack);
+            if (unlocked.Count > 0)
+            {
+                Sfx.Play(Sfx.Id.Correct);
+                App.Toast($"New hat unlocked: {string.Join(", ", unlocked)}!");
+            }
             yield return new WaitForSecondsRealtime(1.2f);
             Sfx.DuckMusic(1f);
             _run = null;

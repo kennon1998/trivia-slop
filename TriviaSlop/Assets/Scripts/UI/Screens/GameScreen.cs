@@ -211,7 +211,7 @@ namespace TriviaSlop
 
         void SetHeader(NetState s)
         {
-            _roundPill.text = $"ROUND {s.round} / {s.rounds}";
+            _roundPill.text = s.doublePoints ? $"ROUND {s.round} / {s.rounds}  ·  x2" : $"ROUND {s.round} / {s.rounds}";
             _catPill.text = QuestionBank.ShortName(s.category).ToUpperInvariant();
             string d = string.IsNullOrEmpty(s.difficulty) ? "medium" : s.difficulty;
             _diffPill.text = d.ToUpperInvariant();
@@ -241,9 +241,11 @@ namespace TriviaSlop
             }
 
             bool last = s.round == s.rounds;
-            _bannerTitle.text = last ? "FINAL ROUND!" : $"ROUND {s.round}";
-            _bannerTitle.fontSize = last ? 170 : 230;
-            _bannerSub.text = QuestionBank.ShortName(s.category);
+            _bannerTitle.text = last ? "FINAL ROUND!" : s.doublePoints ? "BONUS ROUND!" : $"ROUND {s.round}";
+            _bannerTitle.fontSize = last || s.doublePoints ? 170 : 230;
+            _bannerSub.text = s.doublePoints
+                ? $"DOUBLE POINTS!  ·  {QuestionBank.ShortName(s.category)}"
+                : QuestionBank.ShortName(s.category);
             _banner.gameObject.SetActive(true);
             Fx.Run(IntroRoutine());
         }
@@ -409,8 +411,10 @@ namespace TriviaSlop
                 if (me.correct)
                 {
                     _resultFill.color = Palette.Mint;
-                    _resultTitle.text = me.streak >= Avatar.FireAt ? $"ON FIRE! x{me.streak}" : me.gained >= 1000 ? "LIGHTNING!" : "CORRECT!";
+                    _resultTitle.text = me.streak >= Avatar.FireAt ? $"ON FIRE! x{me.streak}" : me.gained >= (s.doublePoints ? 2000 : 1000) ? "LIGHTNING!" : "CORRECT!";
                     _resultSub.text = me.streak >= 2 ? $"+{me.gained:N0} points  ·  {me.streak} in a row" : $"+{me.gained:N0} points";
+                    if (me.underdog) _resultSub.text += "  ·  underdog bonus";
+                    else if (s.doublePoints) _resultSub.text += "  ·  doubled!";
                     Sfx.Play(Sfx.Id.Correct);
                     Confetti.I.Burst(_tiles[correct].root.anchoredPosition + _tilesRoot.anchoredPosition, 46, 1f,
                         new[] { _tiles[correct].color, Palette.Cream, Palette.Tangerine });

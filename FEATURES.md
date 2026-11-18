@@ -40,6 +40,7 @@ The menu is built to match the mockup in `Design/reference/main-menu-mockup.png`
 - Used for both hosting and joining. The title changes to "HOST A ROOM" or "JOIN A ROOM".
 - **Avatar preview** on a pedestal. It bounces and grins every time you change something, and you can poke it.
 - **Hat picker:** `<` / `>` arrows cycle through 11 looks, with the hat's name shown between the arrows: No Hat, Party Hat, Cap, Beanie, Top Hat, Cowboy Hat, Propeller Cap, Chef Hat, Wizard Hat, Viking Helmet and Flower (§6.5).
+- **Unlockable hats:** four hats start locked: Top Hat (win a game), Propeller Cap (play 5 games), Wizard Hat (get 5 in a row) and Viking Helmet (win 3 games). Locked hats still preview, with a lemon "LOCKED: …" label, and you can't start until you pick an unlocked one. Results are saved locally (`Career` in `Net/NetModels.cs`). The podium shows a toast when a game unlocks a hat. Solo games count toward games played but not wins.
 - **Name field:** up to 12 characters, with a small typing tick sound.
 - **Color swatches:** 8 colors. The selected one grows; the others shrink slightly.
 - **Room code field** (join only): 6 letters or digits, uppercased automatically.
@@ -176,14 +177,19 @@ The finale plays as a sequence:
 ## 4. Scoring
 
 ```
-correct answer = round((500 + 500 × speed) × difficulty) + streak bonus
+correct answer = round((500 + 500 × speed) × difficulty × double × underdog) + streak bonus
 speed          = 1 − (seconds taken ÷ 20)          (0–1)
 difficulty     = easy 1.0 · medium 1.25 · hard 1.5
+double         = 2 on the final round and on one surprise bonus round, else 1
+underdog       = 1.5 for whoever is strictly last before the question, else 1
 streak bonus   = 50 × min(streak − 1, 5)           (up to +250)
 wrong / no answer = 0
 ```
 
-- An instant correct answer on a hard question with a long streak earns about **1,750** points.
+- An instant correct answer on a hard question with a long streak earns about **1,750** points (double that on a double-points round).
+- **Bonus round:** in games of 8+ rounds, one random round between round 3 and the second-to-last gets a "BONUS ROUND! DOUBLE POINTS!" intro. The final round is always double. The round pill shows "x2".
+- **Underdog bonus:** the player in last place (if not everyone is tied) scores 1.5× for a correct answer and sees "underdog bonus" in their result.
+- **Measured difficulty** (`Core/QuestionStats.cs`): the host records how many players got each question right in `question-stats.json` (in the app's persistent data folder). After 8 answers, a question is re-rated from its real hit rate, with lucky guesses removed (50% on true/false, 25% on four choices): easy if at least 65% of players really knew it, hard if under 30%. Until then the pack label is used, except that true/false questions never count as hard. The packs themselves stay unmodified. DevBot guesses count too, so delete the file after bot testing.
 - **Fair timing:** each client measures its own answer time, and the host clamps it to what it saw, so lag doesn't cost points.
 
 ---
